@@ -206,7 +206,7 @@ const guarded = (fn, target) => async (...args) => {
   try { await fn(...args); }
   catch (error) {
     const message = /fetch|Failed to load|NetworkError/i.test(error.message)
-      ? "レシピ（recipes フォルダ）を読み込めません．リポジトリのルートを HTTP で配信し，/web/ を開いてください．"
+      ? "レシピ（recipes フォルダ）を読み込めません．手元で動かす場合は，リポジトリのルートを HTTP で配信し，/web/ を開いてください．"
       : error.message;
     $(target).replaceChildren(Object.assign(document.createElement("p"), { className: "error", textContent: `エラー：${message}` }));
   } finally {
