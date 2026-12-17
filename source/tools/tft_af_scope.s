@@ -1,5 +1,5 @@
 ! SPDX-License-Identifier: CC0-1.0
-! AF spectrum (FTDX10-style filter overlay) and IC-7300-style 2-column Multi-meter
+! AF spectrum with the filter overlay, and a 2-column multi-meter
 ! with PA TEMP for TFT 02.00.  Linked at 0x0C261000 (28 KB unused waterfall LMA).
 !
 ! Fixed entry table (verified by tft_af_patch.py):
@@ -82,7 +82,7 @@ tft_af_menu_touch:
     bra     .Ldo_meters
     nop
 
-! ==================== MODE 0: AF-FFT + FTDX10-STYLE FILTER DISPLAY ====================
+! ==================== MODE 0: AF-FFT + FILTER OVERLAY ====================
 .Ldo_af_fft:
 ! If the source is stale or no AF snapshot is available, show that explicitly.
 ! Do not render stale filter data or advance waterfall history.
@@ -257,7 +257,7 @@ tft_af_menu_touch:
     dt      r9
     bf      .Lbar_loop
 
-! 4. CONTOUR U-curve / peak curve (FTDX10 style, overlaid on spectrum).
+! 4. CONTOUR U-curve / peak curve, overlaid on the spectrum.
 ! payload[106..109]: freq(u16 BE, 0=OFF), gain(s8), width(u8 1..11).
     mov     r13,r1
     add     #106,r1
@@ -409,7 +409,7 @@ tft_af_menu_touch:
     bsr     .Ldraw_line
     mov     r8,r0
 
-! 5. NOTCH sharp V-cut (FTDX10 style, amber V + red center line).
+! 5. NOTCH sharp V-cut (amber V + red center line).
 .Lnotch_overlay:
     mov     r13,r1
     add     #110,r1
@@ -530,7 +530,7 @@ tft_af_menu_touch:
 .Lstr_af_no_data:      .asciz "AF NO DATA"
     .balign 4
 
-! ==================== MODE 1: IC-7300-STYLE 2-COLUMN MULTI-METER ====================
+! ==================== MODE 1: 2-COLUMN MULTI-METER ====================
 ! Left column (5 rows, y=138,150,162,174,186; bar x=38..213, width 176 px):
 !   0: PO   (0..208 -> 0..100W, 50W=127px)
 !   1: ALC  (0..255, ALC zone 0..145=100px red underline)
