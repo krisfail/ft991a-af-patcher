@@ -539,7 +539,7 @@ tft_af_menu_touch:
 !   4: ID   (0..255, 0..25A)
 ! Right column (2 framed boxes, x=220..315, bar x=225..310 width 86 px):
 !   Top (y=138..166): VD 10-16V  (VDD 141..226 -> 0..85 px, <11.5V red underline)
-!   Bot (y=169..197): TMP + hex  (0xFF24C5 LM20BIM7 neg slope, >70C red underline)
+!   Bot (y=169..197): TMP + hex  (raw temperature sensor reading at 0xFF24C5, '--' when 0)
 .Ldo_meters:
 ! --- Row 0: PO (payload[100]) ---
     movi20  #138,r9
