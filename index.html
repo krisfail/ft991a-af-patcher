@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FT-991A ファームウェアパッチャー</title>
+<style>
+  body { font: 15px/1.7 system-ui, "Noto Sans JP", sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ccc; }
+  fieldset { border: 1px solid #ccc; margin: 1rem 0; } label { display: block; }
+  button { font: inherit; padding: .3rem .9rem; } progress { width: 100%; }
+  .card { border: 1px solid #ccc; border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; }
+  .warn { background: #fff4e5; border: 1px solid #f0b060; padding: .6rem 1rem; border-radius: 6px; }
+  .error { color: #b00020; } .ok { color: #0a6b2d; } code { word-break: break-all; font-size: .85em; }
+  #unsupported { display: none; }
+</style>
+</head>
+<body>
+<h1>FT-991A ファームウェアパッチャー</h1>
+<p>お手元の純正ファームウェアにパッチを適用し，そのまま無線機へ書き込みます．ファイルはブラウザの中だけで処理され，送信されません．</p>
+<p id="unsupported" class="warn">このブラウザは Web Serial に対応していません．パッチの適用はできますが，書き込みには Chrome または Edge（デスクトップ版）が必要です．</p>
+
+<p id="needs-http" class="warn" style="display:none">このページはファイルとして直接開かれているため動作しません．リポジトリのルートで <code>python -m http.server</code> を実行し，<code>http://localhost:8000/web/</code> を開いてください．</p>
+<script>if (location.protocol === "file:") document.getElementById("needs-http").style.display = "block";</script>
+
+<h2>1. 純正ファイルの選択</h2>
+<p>次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．必要なものだけでも構いません．</p>
+<ul>
+  <li>FT-991A_MAIN_V0207.zip</li>
+  <li>FT-991A_FW-DSP_V0112.zip</li>
+  <li>TFW_V0200.zip</li>
+</ul>
+<input id="files" type="file" multiple accept=".zip,.sfl,.dat,.bin">
+<ul id="found"></ul>
+
+<h2>2. パッチの選択</h2>
+<fieldset>
+  <legend>標準のパッチ（AF-FFT，ウォーターフォール，マルチメーターなど）は常に適用します</legend>
+  <label><input id="dnr" type="checkbox"> DNR の係数を変更する（DSP）</label>
+  <label><input id="rfgain" type="checkbox"> RF スコープのゲインを追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</label>
+</fieldset>
+<button id="build" disabled>パッチを適用</button>
+<div id="built"></div>
+
+<h2>3. 無線機への書き込み</h2>
+<div class="warn">
+  書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルを確認し，書き込み中は絶対に抜かないでください．
+  書き込みは自己責任で行ってください．
+</div>
+<div id="flash"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
