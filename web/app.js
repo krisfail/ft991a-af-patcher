@@ -190,7 +190,7 @@ function flashCard(component) {
           : "書き込みを完了しました．";
     } catch (error) {
       status.className = "error";
-      status.textContent = error.name === "AbortError" ? "中止しました．無線機の状態は不完全な可能性があります．" : `失敗しました：${error.message}`;
+      status.textContent = error.name === "AbortError" ? "中止しました．書き込みが途中で止まっているため，書き込み後の手順で電源を切り，最初からやり直してください．" : `失敗しました：${error.message}`;
     } finally {
       try { await transport?.close(); } catch { /* ignore */ }
       stop.disabled = true; save.disabled = !events.length;

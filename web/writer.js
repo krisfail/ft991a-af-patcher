@@ -340,10 +340,10 @@ export function parseMainSfl(source) {
   const SHIFT = new Int16Array(KEY_PERIOD).fill(-1);
   for (let i = 1, p = lines[0].length - 2; i < lines.length; p += lines[i].length, i++) {
     const k = (lines[i][0] - 0x53) & 0xff, slot = p % KEY_PERIOD;
-    if (SHIFT[slot] >= 0 && SHIFT[slot] !== k) fail("符号化の鍵を求められません");
+    if (SHIFT[slot] >= 0 && SHIFT[slot] !== k) fail("SFL を読み取れません");
     SHIFT[slot] = k;
   }
-  if (SHIFT.includes(-1)) fail("符号化の鍵を求められません");
+  if (SHIFT.includes(-1)) fail("SFL を読み取れません");
 
   const data = new Uint8Array(IMAGE).fill(0xff);
   const occupied = new Uint8Array(IMAGE);
@@ -391,7 +391,7 @@ export function parseMainSfl(source) {
 }
 
 export async function flashMain(transport, image, { log = () => {}, signal } = {}) {
-  if (!image.wireLength) throw new ProtocolError("MAIN のレコード順ではアップデータがデータブロックを省略します");
+  if (!image.wireLength) throw new ProtocolError("MAIN の SFL のレコード順が想定と異なるため，書き込めません");
   const { send, read } = context(transport, log, signal);
   const command = async (packet, phase, timeoutMs = 5000) => {
     await send(packet, phase);
