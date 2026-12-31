@@ -1,6 +1,6 @@
 # Recipe source
 
-This is the source that generates the added code and data in `recipes/*.json`. It contains no official firmware.
+Use these tools to rebuild the six patch recipes from the official firmware. To apply the published recipes, follow the [patcher instructions](../README.md). The official firmware is distributed separately.
 
 ## License
 
@@ -21,11 +21,11 @@ The CC0 files can be used freely on their own. `recipes/main-rfgain.json` and `r
 | `tools/tft_af_link.s`, `tools/tft_af_scope.s`, `tools/tft_cw.s` and the files they `.include`, `tools/tft_af_patch.py` | `TFT_AF_V1100.bin` | `tft.json` |
 | `tools/sp9_rf_gain.py`, `third_party/sp9tkn-spectrum-gain/` | `AH067_VG100.SFL`, `TFT_AF_VG100.bin` | `main-rfgain.json`, `tft-rfgain.json` |
 
-`tools/af_version.py` holds the version, which sets the version display and the file names of all outputs. `tools/export_patch.py` writes the differences between the built images and the official files as recipes.
+The release number in `tools/af_version.py` determines the version shown on the radio and the output file names. `tools/export_patch.py` compares each built image with the corresponding official file and saves the differences as a recipe.
 
 ## Build
 
-The build uses Python 3.12 on Windows and GNU binutils 2.45 built with MinGW-w64. The build scripts call the `.exe` files in these directories under `work/toolchain/` in this folder:
+The build uses Python 3.12 on Windows and GNU binutils 2.45 built with MinGW-w64. The scripts look for the executables in these subdirectories of `source/work/toolchain/`.
 
 | Directory | `configure --target` | Additional options |
 |---|---|---|
@@ -36,7 +36,9 @@ The build uses Python 3.12 on Windows and GNU binutils 2.45 built with MinGW-w64
 
 The common options are `--host=x86_64-w64-mingw32 --build=x86_64-w64-mingw32 CC=gcc --disable-nls --disable-werror --disable-gdb --disable-gprof --disable-gprofng --disable-sim --disable-gold`.
 
-Put the official `FT-991A_MAIN_V0207.zip`, `TFW_V0200.zip` and `FT-991A_FW-DSP_V0112.zip` in this folder. Extract `TFW_V0200/TFT_AH067M_V02-00.bin` from `TFW_V0200.zip` as `work/TFT.bin`. Then run these commands in this folder:
+1. Change to `source/` and put `FT-991A_MAIN_V0207.zip`, `TFW_V0200.zip` and `FT-991A_FW-DSP_V0112.zip` there.
+2. Extract `TFW_V0200/TFT_AH067M_V02-00.bin` from `TFW_V0200.zip` and save it as `work/TFT.bin`.
+3. Run the commands below from `source/`. The last command writes the generated recipes to `work/recipes/`.
 
 ```powershell
 python -m tools.dsp_af_build --build work/out/AH067_V1100.dat
@@ -47,4 +49,11 @@ python -m tools.sp9_rf_gain --main-zip FT-991A_MAIN_V0207.zip --tft work/out/TFT
 python -m tools.export_patch --dsp work/out/AH067_V1100.dat --dsp-dnr work/dnr/AH067_V1100.dat --main work/out/AH067_V1100.SFL --tft work/out/TFT_AF_V1100.bin --main-rf work/rf/AH067_VG100.SFL --tft-rf work/rf/TFT_AF_VG100.bin --label v1.0.0 --out work/recipes
 ```
 
-The SHA-256 of each of the six outputs matches `output_sha256` in its recipe. `python -m tools.main_af_metrics --assemble` regenerates `tools/main_af_code.py` from the two `.asm` files. `tools/cw_model.py` is a Python reference model of the CW decoder; the build does not need it.
+### Verify the build
+
+Compare each firmware image’s SHA-256 with `output_sha256` in the corresponding published recipe under `../recipes/`. All six hashes matched for v1.0.0.
+
+### Related tools
+
+- `python -m tools.main_af_metrics --assemble` regenerates `tools/main_af_code.py` from the two `.asm` files.
+- `tools/cw_model.py` models the CW decoder in Python. It runs independently of the build.

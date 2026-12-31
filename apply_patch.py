@@ -1,14 +1,12 @@
-"""Apply the AF-FFT patch recipes to the user's own official FT-991A firmware files (standard library only).
+"""Create patched FT-991A firmware files for use with Yaesu's updaters.
 
-    python apply_patch.py            (no options: text menu; finds the official files in the current folder)
-    python apply_patch.py --main FT-991A_MAIN_V0207.zip --tft TFW_V0200.zip --dsp FT-991A_FW-DSP_V0112.zip --out out
-    add --dnr to use recipes/dsp-dnr.json (DNR coefficients) instead of recipes/dsp.json
-    add --rf-gain for the RF scope SPECTRUM GAIN and PROGRESSIVE DIAL of SP9TKN (GPL-3.0) in the MAIN and TFT images
-    add --lang en or --lang ja to choose the message language (default: from the system locale)
+Run python apply_patch.py without arguments to open the menu and scan the
+current folder. To skip the menu, supply --main, --tft, --dsp and --out.
+Each input can be an official ZIP archive or the extracted firmware file.
 
-Each input may be the official ZIP or the extracted firmware file.  The recipes contain only bytes written by
-this project; the official file is checked by SHA-256 before and the result after patching.
-Nothing is written to the radio.  Flashing is done with Yaesu's own updaters, and only after reading the notes.
+The patcher verifies the input and output SHA-256 hashes before saving the
+files. It does not write to the radio. Before using the updaters, record
+any memories and settings you want to keep. The required reset erases them.
 """
 
 import argparse
@@ -41,16 +39,16 @@ def apply(stock, recipe):
     if recipe["version"] != 1:
         raise ValueError(tr("Unsupported recipe version", "未対応のレシピのバージョンです"))
     if len(stock) != recipe["input_size"] or sha256(stock) != recipe["input_sha256"]:
-        raise ValueError(tr("Not the official file (size or SHA-256 does not match)", "純正ファイルではありません（大きさまたは SHA-256 が一致しません）"))
+        raise ValueError(tr("File size or SHA-256 differs from the supported official firmware", "対応する純正ファイルとサイズまたは SHA-256 が一致しません"))
     out, pos = bytearray(), 0
     for hunk in recipe["hunks"]:
         if hunk["at"] < pos:
-            raise ValueError(tr("Recipe hunks overlap", "レシピのハンクが重なっています"))
+            raise ValueError(tr("The recipe contains overlapping edits", "レシピ内の変更範囲が重なっています"))
         out += stock[pos:hunk["at"]] + base64.b64decode(hunk["insert"])
         pos = hunk["at"] + hunk["delete"]
     out += stock[pos:]
     if sha256(bytes(out)) != recipe["output_sha256"]:
-        raise ValueError(tr("Output SHA-256 does not match", "出力の SHA-256 が一致しません"))
+        raise ValueError(tr("The output SHA-256 differs from the value in the recipe", "出力ファイルの SHA-256 がレシピの記録値と一致しません"))
     return bytes(out)
 
 
@@ -92,9 +90,10 @@ def main():
         stream.reconfigure(errors="replace")  # Japanese text on a console or pipe that cannot encode it
     # Read first, because the language also applies to --help.
     language = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    language.add_argument("--lang", choices=("en", "ja"), default=lang.current, help=tr("message language", "表示言語"))
+    lang_option = language.add_argument("--lang", choices=("en", "ja"), default=lang.current)
     known, rest = language.parse_known_args()
     lang.set(known.lang)
+    lang_option.help = tr("message language", "表示言語")
     if not rest:  # no other options: interactive text menu
         import tui
         return tui.run(Path.cwd())
@@ -103,10 +102,10 @@ def main():
     parser.add_argument("--main", type=Path, required=True, help=tr("official MAIN V02.07 (ZIP or .SFL)", "純正の MAIN V02.07（ZIP または .SFL）"))
     parser.add_argument("--tft", type=Path, required=True, help=tr("official TFT V02-00 (ZIP or .bin)", "純正の TFT V02-00（ZIP または .bin）"))
     parser.add_argument("--dsp", type=Path, required=True, help=tr("official DSP V01.12 (ZIP or .dat)", "純正の DSP V01.12（ZIP または .dat）"))
-    parser.add_argument("--dnr", action="store_true", help=tr("build the DSP file with the DNR coefficients", "DNR 係数入りの DSP を作る"))
+    parser.add_argument("--dnr", action="store_true", help=tr("use alternative DSP coefficients for less aggressive noise reduction overall", "DSP の DNR 係数を変更し，DNR の効きを全般に弱める"))
     parser.add_argument("--rf-gain", action="store_true", help=tr(
-        "add the RF scope gain and the main dial acceleration (SP9TKN, GPL-3.0; MENU 154 and C.S long press, MENU 155). Changes the MAIN and TFT file names. See THIRD_PARTY.md",
-        "RF スコープのゲイン（MENU 154 と C.S 長押し）とメインダイヤルの加速（MENU 155）を加える（SP9TKN，GPL-3.0）．MAIN と TFT のファイル名が変わる．THIRD_PARTY.md を参照"))
+        "add RF scope gain control (MENU 154 or hold C.S) and main dial acceleration (MENU 155). Changes the MAIN and TFT file names. See THIRD_PARTY.md for SP9TKN's GPL-3.0 code",
+        "RF スコープのゲイン調整（MENU 154 と C.S 長押し）とメインダイヤルの加速（MENU 155）を加える（SP9TKN，GPL-3.0）．MAIN と TFT のファイル名が変わる．THIRD_PARTY.md を参照"))
     parser.add_argument("--recipes", type=Path, default=HERE / "recipes")
     parser.add_argument("--out", type=Path, required=True, help=tr("output folder (new or empty)", "出力先（新規または空のフォルダ）"))
     args = parser.parse_args()

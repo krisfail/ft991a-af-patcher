@@ -19,7 +19,7 @@ def check(path, name):
     except Exception as error:  # unreadable, not a ZIP, member missing
         return tr(f"Cannot be read ({type(error).__name__})", f"読み込めません（{type(error).__name__}）")
     if len(data) != recipe["input_size"] or ap.sha256(data) != recipe["input_sha256"]:
-        return tr("Not the official file", "純正ファイルではありません")
+        return tr("File size or SHA-256 differs from the supported official firmware", "対応する純正ファイルとサイズまたは SHA-256 が一致しません")
     return None
 
 
@@ -39,7 +39,7 @@ def free_dir(folder):
         candidate = Path(folder) / ("out" if i == 1 else f"out{i}")
         if not candidate.exists() or not any(candidate.iterdir()):
             return candidate
-    raise ValueError(tr("No free output folder name", "出力先に使えるフォルダ名が残っていません"))
+    raise ValueError(tr("No output folder is available from out through out999", "出力先に使えるフォルダ名が残っていません"))
 
 
 def clean(text):
@@ -55,10 +55,10 @@ def run(folder, ask=input, say=print):
         say(tr("\n== FT-991A firmware patcher ==", "\n== FT-991A ファームウェアパッチャー =="))
         for key, name in keys.items():
             path = inputs[name]
-            missing = tr("(not found; enter this number to select it)", "(見つかりません．番号を選んで指定してください)")
+            missing = tr("(not found - enter the number on the left to choose a file)", "（未検出．左の番号を入力してファイルを指定してください）")
             say(f" {key}) {LABELS[name]:<24} {path.name if path else missing}")
-        say(tr(" 4) DNR coefficients (DSP)   ", " 4) DNR 係数入りの DSP      ") + ("ON" if options["dnr"] else "OFF"))
-        say(tr(" 5) RF scope gain, dial accel.", " 5) RF スコープのゲインとダイヤル加速 ") + ("ON  (SP9TKN, GPL-3.0)" if options["rf"] else "OFF"))
+        say(tr(" 4) Alternative DNR coefficients (DSP) ", " 4) DNR 係数の変更（DSP）    ") + ("ON" if options["dnr"] else "OFF"))
+        say(tr(" 5) RF scope gain and dial acceleration ", " 5) RF スコープのゲイン調整とメインダイヤルの加速 ") + ("ON  (SP9TKN, GPL-3.0)" if options["rf"] else "OFF"))
         say(tr(" 6) Output folder            ", " 6) 出力先                  ") + str(options["out"]))
         say(tr(" 7) Scan folder again   8) 日本語   r) Build   q) Quit", " 7) フォルダを再検索   8) English   r) 作成   q) 終了"))
         try:
@@ -83,7 +83,7 @@ def run(folder, ask=input, say=print):
         elif choice == "5":
             options["rf"] = not options["rf"]
         elif choice == "6":
-            text = clean(ask(tr("Output folder (must be empty): ", "出力先（空のフォルダ）: ")))
+            text = clean(ask(tr("Output folder (new or empty): ", "出力先（新規または空のフォルダ）: ")))
             if text:
                 options["out"] = Path(text)
         elif choice == "7":
@@ -100,8 +100,8 @@ def run(folder, ask=input, say=print):
             except ValueError as error:
                 say(tr(f"  Failed: {error}", f"  失敗しました: {error}"))
                 continue
-            say(tr("Done. Write the three output files as a set with Yaesu's updaters (this tool does not write to the radio). The reset after writing returns all memories and settings to the factory defaults.",
-                   "完了しました．出力した 3 本を，純正のアップデータでセットで書き込んでください（このツールは無線機に書き込みません）．書き込み後のリセット操作で，無線機のメモリーと設定はすべて工場出荷時に戻ります．"))
+            say(tr("Created all three files. The radio has not been updated yet.\nThe required reset erases stored memories and restores factory settings. Record anything you want to keep before writing all three files with Yaesu's updaters.",
+                   "書き込み用の 3 ファイルを作成しました．無線機への書き込みはまだ行っていません．\n書き込み後のリセットで，メモリーと設定はすべて工場出荷時の状態に戻ります．必要な内容を控えてから，純正アップデータで 3 ファイルすべてを書き込んでください．"))
             return 0
 
 

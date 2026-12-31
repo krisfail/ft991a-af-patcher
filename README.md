@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-This tool adds features to the Yaesu FT-991A by applying patches to the official firmware files. The patched files can be written with Yaesu's own updaters.
+Add an audio spectrum display (AF-FFT), a CW decoder and other features to the Yaesu FT-991A. The [web patcher](https://ghp.jl1lye.com/?lang=en) can write the patched firmware directly to your radio. The Python patcher creates files for use with Yaesu’s updaters.
 
 | AF-FFT | Waterfall below (`AF WF: BTM`) |
 |---|---|
@@ -14,68 +14,121 @@ This tool adds features to the Yaesu FT-991A by applying patches to the official
 | **CW decoder** | |
 | ![CW decoder](docs/images/cw-decoder.png) | |
 
-These images were rendered by running the patched TFT firmware in an emulator. The signal and meter values are synthetic.
+The screenshots show the patched TFT firmware running in an emulator with simulated signals and meter readings.
 
-## Usage
+## Before you start
 
-You need Python 3.9 or later (standard library only) and these official firmware files:
+**The required reset after the update erases stored memories and restores all settings to their factory defaults. Record anything you want to keep before writing to the radio.**
 
-- `FT-991A_MAIN_V0207.zip` (MAIN V02.07)
-- `TFW_V0200.zip` (TFT 02.00)
-- `FT-991A_FW-DSP_V0112.zip` (DSP V01.12)
+Download all three files from [Yaesu’s FT-991A page](https://connect.yaesu.com/indivisual/items/ft-991a/) (in Japanese). Both patchers accept the ZIP archives or the firmware files extracted from them. They reject modified files and other versions.
 
-Download them yourself from [Yaesu's download page](https://connect.yaesu.com/indivisual/items/ft-991a/) (in Japanese). Other versions and modified files are rejected.
+| Component | Official ZIP file |
+|---|---|
+| MAIN V02.07 | `FT-991A_MAIN_V0207.zip` |
+| DSP V01.12 | `FT-991A_FW-DSP_V0112.zip` |
+| TFT V02-00 | `TFW_V0200.zip` |
 
-Without options, the tool finds the official files in the current folder and shows a text menu. Keys 1 to 3 select the input files, 4 the DNR coefficients, 5 the RF scope gain and dial acceleration, and 6 the output folder. Press `r` to build the files, 7 to scan the folder again, or 8 to switch between English and Japanese. The language follows the system locale unless you add `--lang en` or `--lang ja`.
+## Write from your browser
+
+Open the [web patcher](https://ghp.jl1lye.com/?lang=en). It processes the files in your browser without uploading them. Writing to the radio requires Web Serial in desktop Chrome or Edge.
+
+1. Select all three files together. Check that a file name appears next to MAIN, DSP and TFT.
+2. Choose any [optional patches](#optional-patches) and click **Apply patches**. To save a patched file, click its name.
+3. Follow **Before writing** for the component you’re updating. With the radio in update mode, type `FT-991A`, click **Connect and write** and select **Enhanced COM Port**.
+4. Follow the status message and the **After writing** instructions. Repeat steps 3 and 4 for the remaining components. The DSP does not report when it finishes writing, so [check the installed versions](#check-the-installed-versions) after the update.
+
+To run the web patcher locally, run `python -m http.server --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:8000/web/`. Opening the HTML file directly won’t work. The page defaults to your browser’s language. Use the menu at the top right to switch languages before selecting files, since switching reloads the page.
+
+See the [technical notes](docs/technical.md) for the serial protocol and test coverage.
+
+## Use Python and Yaesu’s updaters
+
+The patcher requires Python 3.9 or later and uses only the standard library. Put the official files in the repository root and run this command there.
 
 ```powershell
-python apply_patch.py                      # text menu
-python apply_patch.py --main FT-991A_MAIN_V0207.zip --tft TFW_V0200.zip --dsp FT-991A_FW-DSP_V0112.zip --out out
-python apply_patch.py ... --dnr --out out2     # DSP with the DNR coefficients
-python apply_patch.py ... --rf-gain --out out3   # RF scope gain and dial acceleration (changes the MAIN and TFT file names)
+python apply_patch.py
 ```
 
-The output files are accepted by Yaesu's updaters. Write all three as a set with the updaters below. The reset required after writing returns all memories and settings of the radio to the factory defaults, so note down what you need before you start.
+The menu scans the current folder for the official files. Check the inputs and output folder, then choose any optional patches.
 
-| File | Updater |
+| Key | Action |
 |---|---|
-| `AH067_V1100.dat` | FW-DSP.exe |
-| `AH067_V1100.SFL` (`AH067_VG100.SFL` with `--rf-gain`) | YFSW024.exe |
-| `TFT_AF_V1100.bin` (`TFT_AF_VG100.bin` with `--rf-gain`) | TFW.exe |
+| `1` | Select the MAIN file |
+| `2` | Select the TFT file |
+| `3` | Select the DSP file |
+| `4` | Toggle the alternative DNR coefficients for the DSP |
+| `5` | Toggle RF scope gain control and main dial acceleration together |
+| `6` | Choose a new or empty output folder |
+| `7` | Scan the current folder again |
+| `8` | Switch between English and Japanese |
+| `r` | Create all three files |
+| `q` | Quit |
 
-To check what is in the radio, hold [A=B] and [A/B] together and press and hold the [ON/OFF] power switch. For v1.0.0, the Main, DSP and TFT lines all show `V11-00` (Main shows `VG1-00` with `--rf-gain`). If a line differs, write that file again. `--dnr` does not change the display. For version X.Y.Z, the lines show `V1X-YZ`; the leading 1 distinguishes them from the official firmware.
+The menu defaults to your system language. To override it at startup, use `--lang en` or `--lang ja`.
 
-## Browser version (patching and writing)
+### Command line
 
-The browser version applies the patches and writes them to the radio. Open https://ghp.jl1lye.com/. To run it locally, run `python -m http.server` in this folder and open `http://localhost:8000/web/`. Opening the HTML file directly does not work. The official files are never sent outside the browser. Writing requires a desktop version of Chrome or Edge, which support Web Serial. The page is in English or Japanese, following the browser language; the menu at the top right switches it.
+To create the files without opening the menu, specify all three inputs and the output folder.
 
-The reset after writing returns all memories and settings to the factory defaults, so note down what you need first.
+```powershell
+python apply_patch.py --main FT-991A_MAIN_V0207.zip --tft TFW_V0200.zip --dsp FT-991A_FW-DSP_V0112.zip --out out
+```
 
-1. Select the official ZIP files.
-2. Choose the options and press **Apply patches**.
-3. For each item you want to write, put the radio in update mode as shown on the page, type `FT-991A` and press **Connect and write**.
+Append `--dnr` for the alternative DNR coefficients, `--rf-gain` for RF scope gain control and main dial acceleration, or both.
 
-See [docs/technical.md](docs/technical.md) for the protocol and what has been verified.
+### Write the files with Yaesu’s updaters
+
+**The required reset erases stored memories and restores factory settings. Record anything you want to keep before writing.**
+
+Write all three files using the corresponding updaters.
+
+| Component | Default file | With `--rf-gain` | Updater |
+|---|---|---|---|
+| DSP | `AH067_V1100.dat` | `AH067_V1100.dat` | FW-DSP.exe |
+| MAIN | `AH067_V1100.SFL` | `AH067_VG100.SFL` | YFSW024.exe |
+| TFT | `TFT_AF_V1100.bin` | `TFT_AF_VG100.bin` | TFW.exe |
+
+## Check the installed versions
+
+Hold down [A=B] and [A/B] together, then press and hold [ON/OFF] while keeping both keys down. For v1.0.0, check the three lines on the version screen against this table.
+
+| Options | Main | DSP | TFT |
+|---|---|---|---|
+| Standard | `V11-00` | `V11-00` | `V11-00` |
+| RF scope gain control and main dial acceleration | `VG1-00` | `V11-00` | `V11-00` |
+
+If a line differs, rewrite that component. The display does not indicate which DNR coefficients are installed. The usual format for release X.Y.Z is `V1X-YZ`. The leading 1 distinguishes patched releases from official firmware.
 
 ## Features
 
-The standard patches are always applied. Options are applied only when selected. See [docs/features.md](docs/features.md) for details.
+### Standard patches
 
-- Standard: AF-FFT, waterfall, AF-FFT gain, multi-meter, PO/SWR dual meter, SWR plot with automatic sweep, tune carrier (both off until `TX TUNE` is turned ON in the MENU), CW decoder, 5/10/20 kHz RF scope spans, smoother RF waterfall colors and overlays.
-- Options: DNR coefficients that make DNR weaker in general (`--dnr`), and RF scope gain with main dial acceleration (`--rf-gain`).
+- AF-FFT with adjustable display gain, a waterfall and overlays for the filter passband and other settings
+- Multi-meter and a dual PO/SWR meter
+- SWR plot, automatic sweep (`SWEEP`) and tuning carrier (`TUNE`)
+- CW decoder
+- 5, 10 and 20 kHz RF scope spans and smoother RF waterfall colors
 
-The tune carrier (`TUNE`) and the automatic sweep (`SWEEP`) transmit. `SWEEP` transmits across the whole band segment that contains the current frequency. Try both with a dummy load first.
+**Both `TUNE` and `SWEEP` transmit. Use a dummy load for your first test.** A sweep transmits at 31 frequencies across the segment containing the current frequency. Check the [frequency ranges and operating conditions](docs/features.md#tune-and-sweep) first. Each time you power on the radio, `TX TUNE` starts at OFF. Set it to ON in the menu to show both buttons on the SWR plot.
 
-The multi-meter power, SWR and current values are converted from the radio's own meter readings and have not been calibrated against instruments. TMP is the temperature sensor reading in hexadecimal, not a temperature in degrees.
+The multi-meter derives power, SWR and current from the radio’s meter readings. These values have not been calibrated against external instruments. TMP shows the raw temperature sensor reading in hexadecimal (`--` for zero). Its relationship to temperature in °C is unknown.
 
-This release was tested on a radio before publication, but the CW decoder could not be checked there because there was no signal to decode. It has only been checked on a PC with simulated data.
+Release v1.0.0 was tested on a radio before publication. No CW signal was available during testing, so the CW decoder was tested only with simulated data on a PC.
 
-Before going back to the official MAIN firmware, set the RF scope span to 50 kHz or wider, or reset the radio afterwards. The official firmware does not offer the 5, 10 and 20 kHz settings.
+### Optional patches
+
+- `--dnr` (DSP) changes the coefficients to make noise reduction less aggressive overall.
+- `--rf-gain` (MAIN and TFT) adds RF scope gain control and main dial acceleration.
+
+See the [feature guide](docs/features.md) for operating instructions.
+
+### Restore the official firmware
+
+Before restoring the official MAIN firmware, set the RF scope span to 50 kHz or wider. Alternatively, reset the radio after restoring MAIN. The official firmware lacks the 5, 10 and 20 kHz settings.
 
 ## Contents
 
-- `recipes/*.json`: the differences from the official files. See [docs/technical.md](docs/technical.md) for the format.
-- The firmware itself and the updaters are not included.
+The [recipes](docs/technical.md#recipes) in `recipes/*.json` describe the changes to the official firmware. The distribution includes neither the official firmware nor Yaesu’s updaters.
 
 ## Disclaimer
 
@@ -89,7 +142,7 @@ The author accepts no liability for radio failure, communication problems or any
 python -m unittest discover -s tests
 ```
 
-If the official ZIP files are in this folder, the tests also check that every recipe reproduces its recorded SHA-256.
+With all three official ZIP files in the repository root or its parent folder, the tests apply all six recipes and compare each output’s SHA-256 with the value recorded in its recipe.
 
 ## Credits
 

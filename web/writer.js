@@ -134,7 +134,7 @@ export function tftEncode(command, payload = []) {
 }
 
 export function tftData(offset, data) {
-  if (data.length < 1 || data.length > TFT.maxData) throw new RangeError(tr("A TFT data frame must hold 1 to 246 bytes", "TFT のデータフレームは 1〜246 バイトです"));
+  if (data.length < 1 || data.length > TFT.maxData) throw new RangeError(tr("Each TFT data frame must carry 1 to 246 bytes of data", "TFT の 1 フレームに格納できるデータは 1〜246 バイトです"));
   const payload = new Uint8Array(4 + data.length);
   new DataView(payload.buffer).setUint32(0, offset, false);
   payload.set(data, 4);
@@ -142,10 +142,10 @@ export function tftData(offset, data) {
 }
 
 export function validateTft(bytes) {
-  if (bytes.length !== TFT.size) throw new ProtocolError(tr(`The TFT image is not ${TFT.size} bytes long`, `TFT イメージの大きさが ${TFT.size} バイトではありません`));
+  if (bytes.length !== TFT.size) throw new ProtocolError(tr(`The TFT image is not ${TFT.size} bytes long`, `TFT イメージのサイズが ${TFT.size} バイトではありません`));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, false) !== TFT.resetVector || view.getUint32(4, false) !== TFT.stackPointer)
-    throw new ProtocolError(tr("The vectors of the TFT image are not as expected", "TFT イメージのベクタが想定と一致しません"));
+    throw new ProtocolError(tr("Unexpected reset vector or initial stack pointer in the TFT image", "TFT イメージのリセットベクタまたは初期スタックポインタが想定値と異なります"));
 }
 
 async function tftReadFrame(transport, timeoutMs, signal, log) {
@@ -157,7 +157,7 @@ async function tftReadFrame(transport, timeoutMs, signal, log) {
     do { b = await next(); } while (b !== 0x02);
     bytes.push(b, await next(), await next());
     const length = bytes[2];
-    if (length < 5) throw new ProtocolError(tr(`Invalid TFT length byte (${length})`, `TFT の長さバイトが不正です（${length}）`));
+    if (length < 5) throw new ProtocolError(tr(`Invalid TFT frame length (${length} bytes)`, `TFT が返したフレーム長が不正です（${length} バイト）`));
     while (bytes.length < length) bytes.push(await next());
     if (bytes[length - 2] !== 0x03) throw new ProtocolError(tr("The TFT frame has no ETX", "TFT フレームに ETX がありません"));
     if (tftChecksum(bytes.slice(0, -1)) !== bytes[length - 1]) throw new ProtocolError(tr("TFT frame checksum mismatch", "TFT フレームのチェックサムが一致しません"));
@@ -206,7 +206,7 @@ export async function flashTft(transport, image, { log = () => {}, signal } = {}
       const r = await reader(Math.max(1, deadline - Date.now()));
       if (r.command === 0x82) break;
       if (r.command === 0x14) { counter(r); continue; }
-      if (r.command === 0x15) throw new ProtocolError(tr(`The TFT reported completion after ${offset} of ${image.length} data bytes`, `TFT がデータ ${offset}/${image.length} バイトで完了を通知しました`));
+      if (r.command === 0x15) throw new ProtocolError(tr(`The TFT reported completion after ${offset} of ${image.length} data bytes`, `全 ${image.length} バイトのうち ${offset} バイトを送信した時点で，TFT が完了を通知しました`));
       if (r.command === 0xff) throw new ProtocolError(tr("The TFT returned an error (0xFF) during the data transfer", "データ転送中に TFT がエラー（0xFF）を返しました"));
       throw new ProtocolError(tr(`Unexpected response 0x${r.command.toString(16)} during the data transfer`, `データ転送中に想定外の応答 0x${r.command.toString(16)} を受信しました`));
     }
@@ -220,7 +220,7 @@ export async function flashTft(transport, image, { log = () => {}, signal } = {}
     if (r.command === 0x83) { acknowledged = true; log("device_write_started"); }
     else if (r.command === 0x14) counter(r);
     else if (r.command === 0x15) {
-      if (!acknowledged) throw new ProtocolError(tr("The TFT reported completion without acknowledging the write command (0x83)", "書き込みコマンドへの応答（0x83）なしに TFT が完了を通知しました"));
+      if (!acknowledged) throw new ProtocolError(tr("The TFT reported completion before acknowledging the write command with 0x83", "書き込みコマンドへの応答（0x83）を受信する前に，TFT が完了を通知しました"));
       break;
     } else if (r.command === 0xff) throw new ProtocolError(tr("The TFT returned an error (0xFF) while writing flash", "フラッシュ書き込み中に TFT がエラー（0xFF）を返しました"));
     else throw new ProtocolError(tr(`Unexpected response 0x${r.command.toString(16)} while writing flash`, `フラッシュ書き込み中に想定外の応答 0x${r.command.toString(16)} を受信しました`));
@@ -244,9 +244,9 @@ export function dspBlocks(dat) {
 }
 
 export function validateDsp(dat) {
-  if (dat.length < 16 || dat.length > 1024 * 1024) throw new ProtocolError(tr("The size of the DSP DAT is out of range", "DSP の DAT の大きさが範囲外です"));
+  if (dat.length < 16 || dat.length > 1024 * 1024) throw new ProtocolError(tr("The DSP DAT file must be between 16 bytes and 1 MiB", "DSP の DAT ファイルのサイズが許容範囲（16 バイト〜1 MiB）を外れています"));
   const v = new DataView(dat.buffer, dat.byteOffset, dat.byteLength);
-  if (v.getUint32(0, true) !== dat.length) throw new ProtocolError(tr("The length declared in the DSP DAT does not match its actual length", "DSP の DAT の宣言長が実際の長さと一致しません"));
+  if (v.getUint32(0, true) !== dat.length) throw new ProtocolError(tr("The size in the DSP DAT header differs from the actual file size", "DSP の DAT ヘッダーに記録されたサイズが実際のファイルサイズと一致しません"));
   let sum = 0;
   for (let i = 8; i < dat.length; i++) sum += dat[i];
   if (sum !== v.getUint32(4, true)) throw new ProtocolError(tr("DSP DAT checksum mismatch", "DSP の DAT のチェックサムが一致しません"));
@@ -266,7 +266,7 @@ export function validateDsp(dat) {
     sections.push({ address, size });
     offset = next;
   }
-  if (!terminated || !sections.length) throw new ProtocolError(tr("The DSP DAT has no terminator or no sections", "DSP の DAT に終端またはセクションがありません"));
+  if (!terminated || !sections.length) throw new ProtocolError(tr("The DSP DAT file has no sections or lacks a valid final terminator", "DSP の DAT にセクションがないか，ファイル末尾の終端が不正です"));
   if (!sections.some((s) => entry >= s.address && entry < s.address + s.size))
     throw new ProtocolError(tr("The entry point of the DSP DAT is outside its sections", "DSP の DAT のエントリポイントがセクション外です"));
 }
@@ -291,7 +291,7 @@ export async function flashDsp(transport, dat, { log = () => {}, signal } = {}) 
     await send(block, "data");
     await transport.drain();
     try {
-      if ((await read(1, "data"))[0] === 0x15) throw new ProtocolError(tr(`The DSP returned 15 after block ${sent + 1}`, `DSP がブロック ${sent + 1} の後に 15 を返しました`));
+      if ((await read(1, "data"))[0] === 0x15) throw new ProtocolError(tr(`The DSP returned 0x15 after block ${sent + 1}`, `ブロック ${sent + 1} の送信後に DSP が 0x15 を返しました`));
     } catch (error) { if (!(error instanceof TimeoutError)) throw error; log("response_timeout", { phase: "data", block: sent + 1 }); }
     log("progress", { blocksSent: ++sent, totalBlocks: blocks.length });
   }
@@ -318,7 +318,7 @@ const END_OF_DATA = [0x50, 0xff, 0xff, 0xff, 0xff, 0xb4];
 
 export function parseMainSfl(source) {
   const fail = (m) => { throw new ProtocolError(tr(`Invalid MAIN SFL: ${m}`, `MAIN の SFL が不正です：${m}`)); };
-  if (source.length < 64 || source.length > 4 * 1024 * 1024) fail(tr("size out of range", "大きさが範囲外です"));
+  if (source.length < 64 || source.length > 4 * 1024 * 1024) fail(tr("file size must be between 64 bytes and 4 MiB", "ファイルサイズが許容範囲（64 バイト〜4 MiB）を外れています"));
   let sep = -1;
   for (let i = 0; i + 3 < source.length; i++)
     if (source[i] === 13 && source[i + 1] === 10 && source[i + 2] === 13 && source[i + 3] === 10) { sep = i; break; }
@@ -363,7 +363,7 @@ export function parseMainSfl(source) {
     const kind = decoded[1] - 0x30, width = ADDRESS_WIDTH[kind];
     if (!width || (kind === 0) !== first || decoded.length % 2) fail(tr("unsupported S-record", "未対応の S レコードです"));
     const text = new TextDecoder("ascii").decode(decoded.subarray(2));
-    if (!/^[0-9A-F]*$/.test(text)) fail(tr("non-hexadecimal data in an S-record", "S レコードに 16 進数以外があります"));
+    if (!/^[0-9A-F]*$/.test(text)) fail(tr("non-hexadecimal data in an S-record", "S レコードに 16 進数で使えない文字が含まれています"));
     const fields = Uint8Array.from(text.match(/../g), (h) => parseInt(h, 16));
     if (fields.length < width + 2 || fields.length !== fields[0] + 1) fail(tr("invalid S-record byte count", "S レコードのバイト数が不正です"));
     if (fields.reduce((s, b) => (s + b) & 0xff, 0) !== 0xff) fail(tr("S-record checksum mismatch", "S レコードのチェックサムが一致しません"));
@@ -372,7 +372,7 @@ export function parseMainSfl(source) {
     const start = width + 1, length = fields.length - start - 1;
     if (kind >= 1 && kind <= 3) {
       const end = address + length;
-      if (!length || end > IMAGE) fail(tr("data outside 0x00000–0x5FFFF", "データ範囲が 0x00000–0x5FFFF の外です"));
+      if (!length || end > IMAGE) fail(tr("empty data record or address outside 0x00000–0x5FFFF", "データが空か，アドレスが 0x00000〜0x5FFFF の範囲を外れています"));
       for (let i = address; i < end; i++) { if (occupied[i]) fail(tr("overlapping data", "データが重なっています")); occupied[i] = 1; }
       lastEnd = end; maxEnd = Math.max(maxEnd, end);
       data.set(fields.subarray(start, start + length), address);
@@ -383,7 +383,7 @@ export function parseMainSfl(source) {
     lastKind = kind; records++;
   }
   if (records < 3 || entry === null || lastKind < 7) fail(tr("data or S7/S8/S9 termination record missing", "データまたは S7/S8/S9 終端レコードがありません"));
-  if (!occupied[entry]) fail(tr("entry point is not in the data", "エントリポイントがデータにありません"));
+  if (!occupied[entry]) fail(tr("entry point is not in the data", "エントリポイントがデータの範囲外です"));
   let sum = 0;
   for (const b of data) sum += b;
   if ((sum >>> 0) !== checksum) fail(tr("checksum mismatch", "チェックサムが一致しません"));
@@ -393,12 +393,12 @@ export function parseMainSfl(source) {
 }
 
 export async function flashMain(transport, image, { log = () => {}, signal } = {}) {
-  if (!image.wireLength) throw new ProtocolError(tr("The records of the MAIN SFL are in an unexpected order, so it cannot be written", "MAIN の SFL のレコード順が想定と異なるため，書き込めません"));
+  if (!image.wireLength) throw new ProtocolError(tr("Cannot write MAIN because the SFL records are out of order", "MAIN の SFL でレコードの順序が想定と異なるため，書き込めません"));
   const { send, read } = context(transport, log, signal);
   const command = async (packet, phase, timeoutMs = 5000) => {
     await send(packet, phase);
     const [b] = await read(1, phase, timeoutMs);
-    if (b !== 0x06) throw new ProtocolError(tr(`MAIN ${phase}: expected 06 but received ${b.toString(16).toUpperCase().padStart(2, "0")}`, `MAIN ${phase}：06 を期待しましたが ${b.toString(16).toUpperCase().padStart(2, "0")} を受信しました`));
+    if (b !== 0x06) throw new ProtocolError(tr(`MAIN ${phase}: expected 0x06 but received 0x${b.toString(16).toUpperCase().padStart(2, "0")}`, `MAIN ${phase}：応答が一致しません（期待値 0x06，受信値 0x${b.toString(16).toUpperCase().padStart(2, "0")}）`));
   };
   const setRate = async (baud) => { if (signal?.aborted) throw new DOMException(tr("Aborted", "中止しました"), "AbortError"); await transport.setBaud(baud); log("baud_rate", { baud }); };
   const status = async (phase) => {
@@ -441,7 +441,7 @@ export async function flashMain(transport, image, { log = () => {}, signal } = {
   for (let offset = 0; offset < image.wireLength; offset += 128) {
     await send(mainBlock(offset, image.data.subarray(offset, offset + 128)), "data");
     try {
-      if ((await read(1, "data", 5000))[0] === 0x15) throw new ProtocolError(tr(`MAIN rejected the data frame at 0x${offset.toString(16).toUpperCase()} (response 15)`, `MAIN が 0x${offset.toString(16).toUpperCase()} のデータフレームを拒否しました（応答 15）`));
+      if ((await read(1, "data", 5000))[0] === 0x15) throw new ProtocolError(tr(`MAIN rejected the data frame at 0x${offset.toString(16).toUpperCase()} (response 0x15)`, `MAIN が 0x${offset.toString(16).toUpperCase()} のデータフレームを拒否しました（応答 0x15）`));
     } catch (error) { if (!(error instanceof TimeoutError)) throw error; log("response_timeout", { phase: "data", offset }); }
     log("progress", { sent: offset + 128, total: image.wireLength });
   }
@@ -452,6 +452,6 @@ export async function flashMain(transport, image, { log = () => {}, signal } = {
   const received = new DataView(Uint8Array.from(response).buffer).getUint32(2, false);
   const expected = (image.checksum + (0x80000 - IMAGE) * 0xff) >>> 0;
   log("checksum_received", { received: received.toString(16).toUpperCase().padStart(8, "0"), expected: expected.toString(16).toUpperCase().padStart(8, "0") });
-  if (received !== expected) throw new ProtocolError(tr(`The MAIN CPU checksum ${received.toString(16).toUpperCase()} does not match the computer's ${expected.toString(16).toUpperCase()}`, `MAIN の CPU チェックサム ${received.toString(16).toUpperCase()} が PC 側 ${expected.toString(16).toUpperCase()} と一致しません`));
+  if (received !== expected) throw new ProtocolError(tr(`MAIN checksum mismatch (radio 0x${received.toString(16).toUpperCase()}, computer 0x${expected.toString(16).toUpperCase()})`, `MAIN のチェックサムが一致しません（無線機側 0x${received.toString(16).toUpperCase()}，PC 側 0x${expected.toString(16).toUpperCase()}）`));
   log("state", { component: "MAIN", state: "complete" });
 }

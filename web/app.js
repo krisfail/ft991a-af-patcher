@@ -6,24 +6,24 @@ const $ = (id) => document.getElementById(id);
 const NAMES = { MAIN: "MAIN", DSP: "DSP", TFT: "TFT" };
 // Radio-side steps from the official update manual (MAIN: page 4, DSP: page 6, TFT: page 8)
 const PREPARE = [
-  tr("Make sure the radio and the external power supply are off, then disconnect the DC cable and all other cables from the radio.", "無線機と外部電源装置の電源が入っていないことを確認し，無線機に接続されている DC ケーブルなどのケーブル類をすべて外します．"),
-  tr("Connect the radio's USB jack to a USB port on the computer with a standard USB cable (the FT-991 virtual COM port driver must be installed).", "無線機の USB 端子とパソコンの USB ポートを，市販の USB ケーブルで接続します（FT-991 仮想 COM ポートドライバーのインストールが必要です）．"),
+  tr("Check that both the radio and the external power supply are off. Disconnect all cables from the radio, including the DC cable.", "無線機と外部電源装置の両方が OFF であることを確認し，DC ケーブルを含むすべてのケーブルを無線機から外します．"),
+  tr("Make sure the FT-991 virtual COM port driver is installed. Connect the radio to the computer with a standard USB cable.", "無線機の USB 端子とパソコンの USB ポートを，市販の USB ケーブルで接続します（FT-991 仮想 COM ポートドライバーのインストールが必要です）．"),
   tr("Make sure the external power supply is off, then connect the DC cable to the radio.", "外部電源装置の電源が入っていないことを確認し，DC ケーブルを無線機に接続します．"),
 ];
-const RESET = tr("Reset the radio: while holding [FAST] and [LOCK] together, press and hold the [ON/OFF] power switch to turn the radio on. After it has turned on, press and hold [ON/OFF] to turn it off.", "無線機の [FAST] と [LOCK] を同時に押しながら [ON/OFF] 電源スイッチを長押しして電源を ON にし（リセット操作），電源が入ったことを確認してから [ON/OFF] を長押しして OFF にします．");
+const RESET = tr("To reset the radio, hold down [FAST] and [LOCK] together while pressing and holding [ON/OFF] until the radio turns on. Then press and hold [ON/OFF] again to turn it off.", "無線機をリセットします．[FAST] と [LOCK] を同時に押しながら [ON/OFF] 電源スイッチを長押しします．電源が入ったことを確認してから，もう一度 [ON/OFF] を長押しして電源を切ります．");
 const PROCEDURE = {
   MAIN: {
     enter: tr("While holding [TXW] and [SPLIT] on the radio together, turn on the external power supply. Do not use the radio's [ON/OFF] power switch.", "無線機の [TXW] と [SPLIT] を同時に押しながら，外部電源装置の電源を ON にします．無線機の [ON/OFF] 電源スイッチは操作しません．"),
     after: [tr("Turn off the external power supply.", "外部電源装置の電源を OFF にします．"), tr("Disconnect the USB cable.", "USB ケーブルを外します．"), tr("Turn on the external power supply.", "外部電源装置の電源を ON にします．"),
-      tr(`${RESET} (If you are also updating the TFT, do this after the TFT update.)`, `${RESET}（TFT も更新する場合は，TFT の更新後に行います．）`)],
+      tr(`If you’re also updating TFT, wait until that update is complete before resetting the radio. ${RESET}`, `TFT も更新する場合は，次のリセット操作を TFT の更新後に行ってください．${RESET}`)],
   },
   DSP: {
-    enter: tr("Turn on the external power supply. While holding [F(M-LIST)], [MENU] and [BAND] on the radio together, press and hold the [ON/OFF] power switch to turn the radio on. The MEM indicator (far left) turns green.", "外部電源装置の電源を ON にし，無線機の [F(M-LIST)]，[MENU]，[BAND] の 3 つのキーを同時に押しながら [ON/OFF] 電源スイッチを長押しして電源を ON にします．MEM インジケーター（左端）が緑になります．"),
+    enter: tr("Turn on the external power supply. While holding [F(M-LIST)], [MENU] and [BAND] on the radio together, press and hold the [ON/OFF] power switch to turn the radio on. The MEM indicator (far left) turns green.", "外部電源装置の電源を ON にします．無線機の [F(M-LIST)]，[MENU]，[BAND] の 3 つのキーを同時に押しながら [ON/OFF] 電源スイッチを長押しして電源を ON にします．MEM インジケーター（左端）が緑色に点灯します．"),
     after: [tr("Press and hold the radio's [ON/OFF] power switch to turn it off.", "無線機の [ON/OFF] 電源スイッチを長押しして電源を OFF にします．"), tr("Disconnect the USB cable.", "USB ケーブルを外します．"), RESET],
   },
   TFT: {
-    enter: tr("Turn on the external power supply. While holding [F(M-LIST)], [BAND] and [MODE] on the radio together, press and hold the [ON/OFF] power switch to turn the radio on. The VFO-A indicator (center) turns red.", "外部電源装置の電源を ON にし，無線機の [F(M-LIST)]，[BAND]，[MODE] の 3 つのキーを同時に押しながら [ON/OFF] 電源スイッチを長押しして電源を ON にします．VFO-A インジケーター（中央）が赤になります．"),
-    after: [tr("Press and hold the radio's [ON/OFF] power switch to turn it off.", "無線機の [ON/OFF] 電源スイッチを長押しして電源を OFF にします．"), tr("Disconnect the USB cable.", "USB ケーブルを外します．"), tr(`${RESET} (If you are also updating MAIN, do this after the MAIN update.)`, `${RESET}（MAIN も更新する場合は，MAIN の更新後に行います．）`)],
+    enter: tr("Turn on the external power supply. While holding [F(M-LIST)], [BAND] and [MODE] on the radio together, press and hold the [ON/OFF] power switch to turn the radio on. The VFO-A indicator (center) turns red.", "外部電源装置の電源を ON にします．無線機の [F(M-LIST)]，[BAND]，[MODE] の 3 つのキーを同時に押しながら [ON/OFF] 電源スイッチを長押しして電源を ON にします．VFO-A インジケーター（中央）が赤色に点灯します．"),
+    after: [tr("Press and hold the radio's [ON/OFF] power switch to turn it off.", "無線機の [ON/OFF] 電源スイッチを長押しして電源を OFF にします．"), tr("Disconnect the USB cable.", "USB ケーブルを外します．"), tr(`If you’re also updating MAIN, wait until that update is complete before resetting the radio. ${RESET}`, `MAIN も更新する場合は，次のリセット操作を MAIN の更新後に行ってください．${RESET}`)],
   },
 };
 
@@ -80,7 +80,7 @@ async function readFiles(files) {
   const list = $("found");
   list.replaceChildren(...["MAIN", "DSP", "TFT"].map((c) => {
     const li = document.createElement("li");
-    li.textContent = stock[c] ? `${NAMES[c]}: ${stock[c].name}` : `${NAMES[c]}: ${tr("official file not found", "純正ファイルが見つかりません")}`;
+    li.textContent = stock[c] ? `${NAMES[c]}: ${stock[c].name}` : `${NAMES[c]}: ${tr("no matching official firmware found in the selected files", "選択したファイルの中に対象バージョンの純正ファイルが見つかりません")}`;
     li.className = stock[c] ? "ok" : "";
     return li;
   }));
@@ -126,7 +126,7 @@ function renderFlash() {
     if (!built[component]) continue;
     root.append(flashCard(component));
   }
-  if (!root.children.length) root.textContent = tr("After you apply the patches, you can write them from here.", "パッチを適用すると，ここから書き込めます．");
+  if (!root.children.length) root.textContent = tr("Apply the patches to see the writing instructions for each component.", "パッチを適用すると，ここから書き込めます．");
 }
 
 function flashCard(component) {
@@ -165,7 +165,7 @@ function flashCard(component) {
     setBusy(true);
     const controller = new AbortController();
     stop.disabled = false; stop.onclick = () => controller.abort();
-    status.className = ""; status.textContent = tr("Select a port…", "ポートを選択してください…");
+    status.className = ""; status.textContent = tr("Select the Enhanced COM Port…", "ポートを選択してください…");
     let transport;
     try {
       const port = await navigator.serial.requestPort();
@@ -182,22 +182,22 @@ function flashCard(component) {
         }
       };
       events.push(JSON.stringify({ at: new Date().toISOString(), eventName: "start", details: { component, name, sha256: await sha256Hex(bytes) } }));
-      status.textContent = tr("Writing. Do not touch the radio's power supply or the USB cable.", "書き込み中です．無線機の電源や USB ケーブルに触れないでください．");
+      status.textContent = tr("Writing firmware. Keep the power on and the USB cable connected.", "書き込み中です．無線機の電源や USB ケーブルに触れないでください．");
       const options = { log, signal: controller.signal };
       if (component === "MAIN") await flashMain(transport, parseMainSfl(bytes), options);
       else if (component === "DSP") await flashDsp(transport, bytes, options);
       else await flashTft(transport, bytes, options);
       status.className = "ok";
       status.textContent = component === "DSP"
-        ? tr("All data has been sent. The DSP does not report when writing has finished, so follow the steps below, then check the DSP line of the radio's version screen ([A=B] + [A/B] + power).", "送信を完了しました．DSP は無線機側の書き込み完了を確認できないため，下記の手順を終えてから，無線機のバージョン画面（[A=B] + [A/B] + 電源）の DSP の行を確認してください．")
+        ? tr("All data sent. The DSP does not confirm that writing is complete. Follow the steps under “After writing”. Then hold down [A=B] and [A/B] together while pressing and holding [ON/OFF]. Check the DSP line on the version screen.", "全データを送信しました．DSP は書き込み完了を通知しません．［書き込み後］の操作を終えたら，[A=B] と [A/B] を同時に押しながら [ON/OFF] を長押しし，バージョン画面の DSP の行を確認してください．")
         : component === "TFT"
-          ? tr("The radio reported completion. Do not turn it off until the screen comes back.", "無線機が完了を通知しました．画面の表示が戻るまで電源を切らないでください．")
+          ? tr("The radio reports that writing is complete. Keep the power on until the display returns to normal.", "無線機から書き込み完了の通知を受け取りました．無線機の画面が元に戻るまで電源を切らないでください．")
           : tr("Writing is complete.", "書き込みを完了しました．");
     } catch (error) {
       status.className = "error";
       status.textContent = error.name === "AbortError"
         ? tr("Aborted. The write is incomplete. Turn the radio off as described under \"After writing\" and start again from the first step.",
-          "中止しました．書き込みが途中で止まっているため，書き込み後の手順で電源を切り，最初からやり直してください．")
+          "操作を中止しました．書き込みは完了していません．［書き込み後］の手順に従って電源を切り，最初からやり直してください．")
         : tr(`Failed: ${error.message}`, `失敗しました：${error.message}`);
     } finally {
       try { await transport?.close(); } catch { /* ignore */ }
@@ -214,7 +214,7 @@ const guarded = (fn, target) => async (...args) => {
   try { await fn(...args); }
   catch (error) {
     const message = /fetch|Failed to load|NetworkError/i.test(error.message)
-      ? tr("Cannot load the recipes (recipes folder). To run this locally, serve the repository root over HTTP and open /web/.", "レシピ（recipes フォルダ）を読み込めません．手元で動かす場合は，リポジトリのルートを HTTP で配信し，/web/ を開いてください．")
+      ? tr("Could not load the patch recipes. If you’re running the page locally, serve the repository root over HTTP and open /web/.", "レシピ（recipes フォルダ）を読み込めません．手元で動かす場合は，リポジトリのルートを HTTP で配信し，/web/ を開いてください．")
       : error.message;
     $(target).replaceChildren(Object.assign(document.createElement("p"), { className: "error", textContent: tr(`Error: ${message}`, `エラー：${message}`) }));
   } finally {

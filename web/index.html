@@ -24,14 +24,14 @@
 <body>
 <select id="lang" aria-label="Language / 言語"><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select>
 <h1><span lang="en">FT-991A firmware patcher</span><span lang="ja">FT-991A ファームウェアパッチャー</span></h1>
-<p><span lang="en">Patches your copy of the official firmware and writes it to the radio. Files are processed only in your browser and are never uploaded.</span><span lang="ja">お手元の純正ファームウェアにパッチを適用し，そのまま無線機へ書き込みます．ファイルはブラウザの中だけで処理され，送信されません．</span></p>
+<p><span lang="en">Apply patches to the official firmware, then download the files or write them directly to your radio. Your browser processes the files without uploading them.</span><span lang="ja">純正ファームウェアにパッチを適用します．作成したファイルは，パソコンに保存することも，無線機に直接書き込むこともできます．ファイルはブラウザ内で処理し，サーバーには送信しません．</span></p>
 <p id="unsupported" class="warn"><span lang="en">This browser does not support Web Serial. You can apply the patches, but writing requires a desktop version of Chrome or Edge.</span><span lang="ja">このブラウザは Web Serial に対応していません．パッチの適用はできますが，書き込みには Chrome または Edge（デスクトップ版）が必要です．</span></p>
 
-<p id="needs-http" class="warn" style="display:none"><span lang="en">This page does not work when opened directly as a file. Run <code>python -m http.server</code> in the repository root and open <code>http://localhost:8000/web/</code>.</span><span lang="ja">このページはファイルとして直接開かれているため動作しません．リポジトリのルートで <code>python -m http.server</code> を実行し，<code>http://localhost:8000/web/</code> を開いてください．</span></p>
+<p id="needs-http" class="warn" style="display:none"><span lang="en">This page needs an HTTP server. Run <code>python -m http.server --bind 127.0.0.1</code> from the repository root and open <code>http://127.0.0.1:8000/web/</code>.</span><span lang="ja">HTML ファイルを直接開いても動作しません．リポジトリのルートで <code>python -m http.server --bind 127.0.0.1</code> を実行し，<code>http://127.0.0.1:8000/web/</code> を開いてください．</span></p>
 <script>if (location.protocol === "file:") document.getElementById("needs-http").style.display = "block";</script>
 
 <h2><span lang="en">1. Select the official files</span><span lang="ja">1. 純正ファイルの選択</span></h2>
-<p><span lang="en">Select these three ZIP files (or the files inside them) together. All three must be written to the radio as a set. To rewrite only part of a version that is already in the radio, you can select just the files you need.</span><span lang="ja">次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．無線機には 3 本をセットで書き込む必要があります．同じバージョンを書き込み済みの無線機で一部だけを書き直すときは，必要なファイルだけでも構いません．</span></p>
+<p><span lang="en">Select all three ZIP files or the three extracted firmware files together. Write all three components to the radio. Select fewer files only if you’re rewriting individual components of the same release already installed on the radio.</span><span lang="ja">次の ZIP ファイル（または展開したファームウェアファイル）を 3 つまとめて選択し，すべて無線機に書き込んでください．同じバージョンをすでに書き込んであり，一部だけを書き直す場合に限り，該当するファイルだけを選べます．</span></p>
 <ul>
   <li>FT-991A_MAIN_V0207.zip</li>
   <li>FT-991A_FW-DSP_V0112.zip</li>
@@ -43,18 +43,18 @@
 <h2><span lang="en">2. Choose the patches</span><span lang="ja">2. パッチの選択</span></h2>
 <fieldset>
   <legend><span lang="en">The standard patches (AF-FFT, waterfall, multi-meter and others) are always applied</span><span lang="ja">標準のパッチ（AF-FFT，ウォーターフォール，マルチメーターなど）は常に適用します</span></legend>
-  <label><input id="dnr" type="checkbox"> <span lang="en">Use DNR coefficients that make DNR weaker in general (DSP)</span><span lang="ja">DNR の効きを全般に弱める係数に変更する（DSP）</span></label>
-  <label><input id="rfgain" type="checkbox"> <span lang="en">Add the RF scope gain and main dial acceleration (MAIN and TFT; by SP9TKN, GPL-3.0)</span><span lang="ja">RF スコープのゲインとメインダイヤルの加速を追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</span></label>
+  <label><input id="dnr" type="checkbox"> <span lang="en">Change the DNR coefficients for less aggressive noise reduction overall (DSP)</span><span lang="ja">DNR の効きを全般に弱める係数に変更する（DSP）</span></label>
+  <label><input id="rfgain" type="checkbox"> <span lang="en">Add RF scope gain control and main dial acceleration (MAIN and TFT, by SP9TKN, GPL-3.0)</span><span lang="ja">RF スコープのゲイン調整とメインダイヤルの加速を追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</span></label>
 </fieldset>
 <button id="build" disabled><span lang="en">Apply patches</span><span lang="ja">パッチを適用</span></button>
 <div id="built"></div>
 
 <h2><span lang="en">3. Write to the radio</span><span lang="ja">3. 無線機への書き込み</span></h2>
 <div class="warn">
-  <span lang="en">If writing fails, the radio may no longer start. Check the power supply and the USB cable, and never disconnect them while writing.
-  The reset after writing returns all memories and settings of the radio to the factory defaults, so note down what you need first.
-  You write to the radio at your own risk.</span><span lang="ja">書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルを確認し，書き込み中は絶対に抜かないでください．
-  書き込み後のリセット操作で，無線機のメモリーと設定はすべて工場出荷時に戻ります．必要な内容は先に控えてください．
+  <span lang="en">If writing fails, the radio may no longer start. Check the power and USB connections. Never switch off the power or disconnect either cable while writing.
+  The required reset erases stored memories and restores factory settings. Record anything you want to keep before writing.
+  You write to the radio at your own risk.</span><span lang="ja">書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルの接続を確認してください．書き込み中は絶対に電源を切ったり，ケーブルを抜いたりしないでください．
+  書き込み後のリセット操作で，無線機のメモリーと設定はすべて工場出荷時の状態に戻ります．書き込みを始める前に必要な内容を控えてください．
   書き込みは自己責任で行ってください．</span>
 </div>
 <div id="flash"></div>
