@@ -3,12 +3,12 @@
 import struct
 from hashlib import sha256
 
-from .af_version import AF_REV
+from .af_version import HIGH
 from .dsp import parse_image
 
 
 STOCK_SHA256 = "56e9440031339a0d05711ce19a93df6eacc479592734be6da40e925d503dc2c5"
-HOOK_TARGETS = {0x118092B8: 0x11810D38, 0x1180EC70: 0x1180F2E0, 0x11815040: 0x1180EB20}
+HOOK_TARGETS = {0x118092B8: 0x11810D38, 0x1180EC70: 0x1180F2E0, 0x1180EC90: 0x1180F2E0, 0x11815040: 0x1180EB20}
 # WG5EEK unofficial DNR coefficient patch (9 IEEE-754 float32 words: dsp_address -> (stock_u32, custom_u32)).
 DNR_PATCH_WORDS = {
     0x1181E8AC: (0x3F7F41F2, 0x3F7FEF9E),  # Bank A[1]: 0.99710 -> 0.99975
@@ -24,10 +24,11 @@ DNR_PATCH_WORDS = {
 L2_START = 0x11800000
 L2_END = 0x11840000
 NOP = bytes(4)
-# Version response `mvk .L1 12,a4` (compact 16-bit, 0x8E26): cst5 = bits 11..12 (high) and 13..15 (low).
-VERSION_ADDRESS = 0x1180EC94
-VERSION_STOCK_WORD = 0x8E26
-VERSION_WORD = (VERSION_STOCK_WORD & 0x07FF) | (((12 + AF_REV) >> 3 & 3) << 11) | (((12 + AF_REV) & 7) << 13)
+# Version response, 12 then 1.  The first number is replaced by af_version (hook at 0x1180EC90).  The second is
+# `mvk .L1 1,a4` (compact 16-bit, 0x2626): signed cst5 = bits 11..12 (high) and 13..15 (low), so 15 at most.
+VERSION_ADDRESS = 0x1180EC96
+VERSION_STOCK_WORD = 0x2626
+VERSION_WORD = (VERSION_STOCK_WORD & 0x07FF) | ((HIGH >> 3) << 11) | ((HIGH & 7) << 13)
 
 
 def _version_offset(info):
@@ -56,7 +57,7 @@ def build(stock, code_address, code, entries, state_address, state_size, dnr_pat
         raise ValueError("expected stock EDSP 01.12 SHA-256")
     stock_info = parse_image(stock)
     if set(entries) != set(HOOK_TARGETS):
-        raise ValueError("expected the capture, stock reply and UART service entry points")
+        raise ValueError("expected the capture, stock reply, version and UART service entry points")
     if code_address % 32 or not code or len(code) % 4 or state_address % 4 or state_size <= 0:
         raise ValueError("unaligned or empty DSP AF section")
     state_limit = state_address + state_size

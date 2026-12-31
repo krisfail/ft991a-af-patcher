@@ -13,7 +13,10 @@
      +24 invalid  in-flight frame crossed a mode or RX/TX transition
      +28 last_mode receive modulation mode
      +32 pcm8[256]
-   Wire format: every item is F9,value. */
+     +288 CW key detector (tools/cw_model.py Detector): block power -1, block power -2, peak, noise,
+          key, block counter, key history[7] (newest bit = bit 0 of the first word)
+   Wire format: every item is F9,value.
+   In CW, bit 0 of the 256 samples carries CW_MAGIC, the counter and the history, MSB first, oldest key first. */
         .nocmp
         .set    STATE,0x11838000
         .set    QCOUNT,0x11833346      /* UART0 TX ring: bytes waiting */
@@ -27,6 +30,7 @@
            ENQUEUE       0x1180f2e0 UART0 TX enqueue, a4=byte */
         .global STOCK_LAST,STOCK_LOOP,ENQUEUE
         .set    SCALE,0x43800000       /* 256.0f: +-0.5 full scale -> +-127 */
+        .set    CW_MAGIC,0xC5A30000
         .set    WAIT_SAMPLES,1488      /* 31 * 48 = 124 ms at 12 kHz */
 
         .text
@@ -68,6 +72,95 @@ af_capture:
 .Lcapture_mode_same:
         cmpeq   .L1 6,a6,a2
  [a2]   bnop    .S1 .Ldone,5       /* FM/C4FM audio bypasses this EDSP chain */
+
+        /* CW: one key bit per 48 samples */
+        cmpeq   .L1 2,a6,a0
+        cmpeq   .L1 7,a6,a1
+        or      .L1 a0,a1,a0
+ [!a0]  bnop    .S1 .Lcw_done,5
+        mv      .L1 a8,a7
+        mvk     .S1 48,a2
+        mvk     .S1 0,a9
+.Lcw_power:
+        ldw     .D1T1 *a7++(4),a4
+        nop     4
+        mpysp   .M1 a4,a4,a4
+        nop     3
+        addsp   .L1 a9,a4,a9
+        nop     3
+        sub     .L1 a2,1,a2
+ [a2]   bnop    .S1 .Lcw_power,5
+        mv      .L1 a5,a7
+        addk    .S1 288,a7
+        ldw     .D1T1 *+a7(0),a16
+        ldw     .D1T1 *+a7(4),a17
+        ldw     .D1T1 *+a7(8),a18      /* peak */
+        ldw     .D1T1 *+a7(12),a19     /* noise */
+        ldw     .D1T1 *+a7(16),a1      /* key */
+        nop     4
+        stw     .D1T1 a9,*+a7(0)
+        stw     .D1T1 a16,*+a7(4)
+        addsp   .L1 a16,a17,a4
+        nop     3
+        addsp   .L1 a9,a4,a9           /* level: 12 ms of power */
+        nop     3
+        mvk     .S1 0,a6
+        mvkh    .S1 0x71000000,a6
+        cmpltsp .S1 a9,a6,a0           /* false for NaN and infinity, which must not reach the state */
+ [!a0]  mvk     .S1 0,a9
+        cmpeq   .L1 0,a19,a0
+ [a0]   mv      .L1 a9,a19
+        mvk     .S1 0,a6
+        mvkh    .S1 0xBB000000,a6      /* -1/512 */
+        mv      .L1 a18,a4
+        cmpgtsp .S1 a9,a18,a0
+ [a0]   subsp   .L1 a9,a18,a4
+        nop     3
+ [a0]   mvkh    .S1 0x3E800000,a6      /* 1/4 */
+        mpysp   .M1 a4,a6,a4
+        nop     3
+        addsp   .L1 a18,a4,a18
+        nop     3
+        mvkh    .S1 0x3B800000,a6      /* 1/256 */
+ [a1]   mvkh    .S1 0x3A000000,a6      /* 1/2048 */
+        cmpltsp .S1 a9,a19,a0
+ [a0]   mvkh    .S1 0x3E000000,a6      /* 1/8 */
+        subsp   .L1 a9,a19,a4
+        nop     3
+        mpysp   .M1 a4,a6,a4
+        nop     3
+        addsp   .L1 a19,a4,a19
+        nop     3
+        stw     .D1T1 a18,*+a7(8)
+        stw     .D1T1 a19,*+a7(12)
+        mvkh    .S1 0x3EB30000,a6      /* 0.35 */
+ [a1]   mvkh    .S1 0x3E4D0000,a6      /* 0.2 */
+        mpysp   .M1 a18,a6,a16
+        nop     3
+        mvkh    .S1 0x41200000,a6      /* 10 */
+ [a1]   mvkh    .S1 0x40400000,a6      /* 3 */
+        mpysp   .M1 a19,a6,a17
+        nop     3
+        cmpgtsp .S1 a9,a16,a1
+ [a1]   cmpgtsp .S1 a9,a17,a1
+        stw     .D1T1 a1,*+a7(16)
+        ldw     .D1T1 *+a7(20),a0
+        nop     4
+        add     .L1 1,a0,a0
+        stw     .D1T1 a0,*+a7(20)
+        addk    .S1 24,a7
+        mvk     .S1 7,a2
+.Lcw_shift:
+        ldw     .D1T1 *+a7(0),a4
+        nop     4
+        extu    .S1 a4,0,31,a0
+        add     .L1 a4,a4,a4
+        or      .L1 a4,a1,a4
+        stw     .D1T1 a4,*a7++(4)
+        mv      .L1 a0,a1
+        sub     .L1 a2,1,a2
+ [a2]   bnop    .S1 .Lcw_shift,5
+.Lcw_done:
         ldw     .D1T1 *+a5(4),a0
         nop     4
         cmpeq   .L1 2,a0,a1
@@ -109,6 +202,43 @@ af_capture:
         mvk     .S1 256,a1
         cmpeq   .L1 a4,a1,a1
  [!a1]  bnop    .S1 .Ldone,5
+
+        ldw     .D1T1 *+a5(28),a4
+        nop     4
+        cmpeq   .L1 2,a4,a0
+        cmpeq   .L1 7,a4,a1
+        or      .L1 a0,a1,a0
+ [!a0]  bnop    .S1 .Lframe_ready,5
+        mv      .L1 a5,a7
+        addk    .S1 32,a7              /* samples */
+        mv      .L1 a7,a6
+        addk    .S1 276,a6
+        ldw     .D1T1 *+a6(0),a4       /* counter */
+        nop     4
+        addk    .S1 28,a6              /* oldest history word */
+        mvkh    .S1 CW_MAGIC,a4
+        mvk     .S1 8,a1
+.Lcw_word:
+        mvk     .S1 32,a2
+.Lcw_bit:
+        ldbu    .D1T1 *+a7(0),a0
+        nop     4
+        sub     .L1 a9,a0,a9
+        extu    .S1 a0,0,1,a0
+        add     .L1 a0,a0,a0
+        extu    .S1 a4,0,31,a16
+        add     .L1 a4,a4,a4
+        or      .L1 a0,a16,a0
+        add     .L1 a9,a0,a9
+        stb     .D1T1 a0,*a7++(1)
+        sub     .L1 a2,1,a2
+ [a2]   bnop    .S1 .Lcw_bit,5
+        ldw     .D1T1 *+a6(0),a4
+        addk    .S1 -4,a6
+        nop     4
+        sub     .L1 a1,1,a1
+ [a1]   bnop    .S1 .Lcw_word,5
+.Lframe_ready:
         ldw     .D1T1 *+a5(8),a0
         nop     4
         extu    .S1 a0,28,28,a0
@@ -282,3 +412,9 @@ af_stock_reply:
         mvkl    .S2 ENQUEUE,b0
         mvkh    .S2 ENQUEUE,b0
         bnop    .S2 b0,5
+
+        .global af_version
+af_version:
+        /* First number of the version reply; the caller put the stock value in A4. */
+        mvk     .S1 AF_LOW,a4
+        bnop    .S1 .Lreply_tail,5

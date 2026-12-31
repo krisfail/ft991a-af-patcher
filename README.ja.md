@@ -9,6 +9,10 @@
 | ![AF-FFT](docs/images/af-fft.png) | ![ウォーターフォールを下に表示（`AF WF: BTM`）](docs/images/waterfall-below.png) |
 | **ウォーターフォールを上に表示（`AF WF: TOP`）** | **マルチメーター** |
 | ![ウォーターフォールを上に表示（`AF WF: TOP`）](docs/images/waterfall-above.png) | ![マルチメーター](docs/images/multi-meter.png) |
+| **SWR グラフ** | **RF スコープ（スパン 5 kHz）** |
+| ![SWR グラフ](docs/images/swr-plot.png) | ![RF スコープ（スパン 5 kHz）](docs/images/rf-scope-5khz.png) |
+| **CW デコーダー** | |
+| ![CW デコーダー](docs/images/cw-decoder.png) | |
 
 画像は，パッチを適用した TFT のファームウェアをエミュレーターで動かして描画したものです．信号とメーターの値は合成したものです．
 
@@ -22,22 +26,24 @@ Python 3.9 以降（標準ライブラリのみ）と，次の純正ファーム
 
 純正ファイルは[八重洲無線の配布ページ](https://connect.yaesu.com/indivisual/items/ft-991a/)から各自で入手してください．バージョン違いや改変済みのファイルは拒否します．
 
-オプションなしで起動すると，同じフォルダの純正ファイルを自動で検出し，対話式のメニューでパッチを選べます．1〜3 で入力ファイル，4 で DNR 係数，5 で RF スコープのゲイン，6 で出力先を選び，`r` で作成します．7 でフォルダを再検索し，8 で日本語と英語を切り替えます．表示言語は OS の設定に従います．`--lang ja` または `--lang en` で指定することもできます．
+オプションなしで起動すると，同じフォルダの純正ファイルを自動で検出し，対話式のメニューでパッチを選べます．1〜3 で入力ファイル，4 で DNR 係数，5 で RF スコープのゲインとダイヤルの加速，6 で出力先を選び，`r` で作成します．7 でフォルダを再検索し，8 で日本語と英語を切り替えます．表示言語は OS の設定に従います．`--lang ja` または `--lang en` で指定することもできます．
 
 ```powershell
 python apply_patch.py                      # 対話式メニュー
 python apply_patch.py --main FT-991A_MAIN_V0207.zip --tft TFW_V0200.zip --dsp FT-991A_FW-DSP_V0112.zip --out out
 python apply_patch.py ... --dnr --out out2     # DNR 係数入りの DSP
-python apply_patch.py ... --rf-gain --out out3   # RF スコープのゲイン（MAIN と TFT のファイル名が変わる）
+python apply_patch.py ... --rf-gain --out out3   # RF スコープのゲインとダイヤルの加速（MAIN と TFT のファイル名が変わる）
 ```
 
 出力は純正のアップデータが受け付けるファイルです．次のアップデータで，3 本をセットで書き込んでください．
 
 | ファイル | アップデータ |
 |---|---|
-| `AH067_V0115.dat` | FW-DSP.exe |
-| `AH067_V02A7.SFL`（`--rf-gain` では `AH067_V02G7.SFL`） | YFSW024.exe |
-| `TFT_AF_R18.bin`（`--rf-gain` では `TFT_AF_R18G.bin`） | TFW.exe |
+| `AH067_V1100.dat` | FW-DSP.exe |
+| `AH067_V1100.SFL`（`--rf-gain` では `AH067_VG100.SFL`） | YFSW024.exe |
+| `TFT_AF_V1100.bin`（`--rf-gain` では `TFT_AF_VG100.bin`） | TFW.exe |
+
+無線機に書き込まれているバージョンは，[A=B] と [A/B] を同時に押しながら [ON/OFF] 電源スイッチを長押しすると確認できます．v1.0.0 では，Main，DSP，TFT の 3 行がすべて `V11-00` になります（`--rf-gain` では Main だけ `VG1-00`）．この表示と違う行があれば，その行のファイルを書き込み直してください．`--dnr` の有無は表示に出ません．バージョン X.Y.Z の表示は `V1X-YZ` で，先頭の 1 は純正との区別です．
 
 ## Web 版（パッチの適用と書き込み）
 
@@ -53,10 +59,12 @@ python apply_patch.py ... --rf-gain --out out3   # RF スコープのゲイン�
 
 標準のパッチは常に適用されます．オプションは指定したときだけ適用されます．詳細は [docs/features.md](docs/features.md)（英語）を参照してください．
 
-- 標準: AF-FFT，ウォーターフォール，AF-FFT のゲイン調整，マルチメーター，オーバーレイ．
-- オプション: DNR 係数（`--dnr`），RF スコープのゲイン（`--rf-gain`）．
+- 標準: AF-FFT，ウォーターフォール，AF-FFT のゲイン調整，マルチメーター，PO と SWR の 2 段メーター，SWR グラフ（自動掃引つき），チューン用の送信（自動掃引とともに，MENU の `TX TUNE` を ON にするまで使えません），CW デコーダー，RF スコープの 5・10・20 kHz スパン，RF ウォーターフォールの色の補間，オーバーレイ．
+- オプション: DNR 係数（`--dnr`），RF スコープのゲインとメインダイヤルの加速（`--rf-gain`）．
 
-この版は，Chrome での Web 版による書き込みと，すべての機能の動作を実機で確認しています．マルチメーターの TMP の値は温度に換算していません．
+このバージョンは，試作版を実機で試験しました．そこで見つかった，自動掃引がバンドの端を越える問題と，途中で画面の PO が 0 になる問題は修正済みで，PO の表示が直ったことは実機で確認しました．CW デコーダーは，受信できる信号がなく，実機では判定できていません．PC 上の合成データだけで検証しています．チューン用の送信と自動掃引は，最初にダミーロードで試してください．マルチメーターの電力，SWR，電流は無線機内部のメーター値から換算したもので，測定器による校正はしていません．マルチメーターの TMP の値は温度に換算していません．
+
+純正の MAIN に戻すときは，先に RF スコープのスパンを 50 kHz 以上にするか，書き込み後にリセットしてください．純正には 5・10・20 kHz の設定がありません．
 
 ## 配布物の内容
 
@@ -82,6 +90,8 @@ python -m unittest discover -s tests
 `--rf-gain` の着想と実装は，[SP9TKN/ft991a-spectrum-gain](https://github.com/SP9TKN/ft991a-spectrum-gain)（GPL-3.0）によるものです．
 
 `--dnr` の DNR 係数は，[WG5EEK](https://wg5eek.com/lab/) が公開している FT991A DSP V0112 DNR NEWGEN BACKPORT の値です．
+
+5・10・20 kHz スパンの変更は，[fregster/FT991-A](https://github.com/fregster/FT991-A)（MIT）に基づいています．
 
 ## ライセンス
 

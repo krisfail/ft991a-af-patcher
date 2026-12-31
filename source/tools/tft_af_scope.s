@@ -1,16 +1,16 @@
 ! SPDX-License-Identifier: CC0-1.0
-! AF spectrum with the filter overlay, and a 2-column multi-meter
-! with PA TEMP for TFT 02.00.  Linked at 0x0C261000 (28 KB unused waterfall LMA).
+! AF spectrum with the filter overlay for TFT 02.00.  Linked at 0x0C261000 (28 KB unused waterfall LMA).
 !
 ! Fixed entry table (verified by tft_af_patch.py):
 !   +0 (0x0C261000): tft_af_render(R4=surface, R5=payload, R6=valid AF snapshot)
 !   +4 (0x0C261004): tft_af_meters(R4=surface, R5=payload)
+!   +8, +12: menu (tft_af_menu.s); +16, +28: tft_af_tx.s; +20, +24: tft_af_rf.s; +32..+44: helpers for tft_cw.s
 !
 ! Payload (state + 4, 117 bytes):
 !   [0..95]    unsigned bar heights (0..56)
 !   [96..97]   signed SHIFT Hz BE, [98..99] unsigned WIDTH Hz BE
 !   [100..105] PO(0..255), SWR(0..255), ALC(0..255), COMP(0..30 dB), IDD(0..255), VDD(0..255)
-!   [106..109] CONTOUR freq(u16 BE, 0=OFF), gain(s8), width(u8, 1..11)
+!   [106..109] CONTOUR freq(u16 BE, 0=OFF), gain(s8), width(u8, 1..11; bit 7 = transmitting)
 !   [110..111] NOTCH freq(u16 BE, Hz, 0=OFF)
 !   [112..113] APF word(u16 BE, 0=OFF)
 !   [114]      DNR level(u8, 0..15)
@@ -30,6 +30,10 @@
     .global tft_af_meters
     .global tft_af_menu
     .global tft_af_menu_touch
+    .global tft_af_meter
+    .global tft_af_shade
+    .global tft_af_span
+    .global tft_af_swr
 tft_af_render:
     bra     .Lcommon_entry
     mov     #0,r0
@@ -42,10 +46,34 @@ tft_af_menu:
 tft_af_menu_touch:
     bra     .Lmenu_touch
     nop
+tft_af_meter:                       ! R4=common body, R5=state
+    bra     .Ldual_meter
+    nop
+tft_af_shade:                       ! see .Lshade
+    bra     .Lshade
+    nop
+tft_af_span:                        ! R4=state, R5=0x21 record
+    bra     .Lspan_labels
+    nop
+tft_af_swr:                         ! R4=surface, R5=payload; also the CW screen (display mode 4)
+    bra     .Lcommon_entry
+    mov     #2,r0
+! Drawing helpers for tft_cw.s
+    bra     .Lcol
+    nop
+    bra     .Lfill_rect
+    nop
+    bra     .Ldraw_text
+    nop
+    bra     .Ldraw_number
+    nop
+
+    .include "tft_af_rf.s"
+
 .Lcommon_entry:
     movmu.l r8,@-r15
     add     #-16,r15                ! @(0..3): hex buf, @(4..7): saved color
-    mov     r0,r11                  ! 0=AF-FFT, 1=Multi-meter
+    mov     r0,r11                  ! 0=AF-FFT, 1=Multi-meter, 2=SWR plot
     mov     r4,r12                  ! TFT drawing surface (HGDRAW)
     mov     r5,r13                  ! payload
     mov.b   r6,@(8,r15)             ! R6=valid snapshot for AF-FFT only
@@ -59,11 +87,7 @@ tft_af_menu_touch:
     mov.l   @r0,r0
     mov.l   r0,@(4,r15)             ! preserve stock logical color
 
-! Ensure solid brush (0, 0) and clear whole stock SCP plot (2,137)..(317,197).
-    mov     #0,r5
-    mov     #0,r6
-    bsr     .Lset_brush
-    mov     r12,r4
+! Clear whole stock SCP plot (2,137)..(317,197).
     mov     #0,r5
     bsr     .Lcol
     mov     r12,r4
@@ -79,6 +103,12 @@ tft_af_menu_touch:
 
     tst     r11,r11
     bt      .Ldo_af_fft
+    mov     r11,r0
+    cmp/eq  #2,r0
+    bf      .Lgo_meters
+    bra     .Ldo_swr
+    nop
+.Lgo_meters:
     bra     .Ldo_meters
     nop
 
@@ -530,341 +560,11 @@ tft_af_menu_touch:
 .Lstr_af_no_data:      .asciz "AF NO DATA"
     .balign 4
 
-! ==================== MODE 1: 2-COLUMN MULTI-METER ====================
-! Left column (5 rows, y=138,150,162,174,186; bar x=38..213, width 176 px):
-!   0: PO   (0..208 -> 0..100W, 50W=127px)
-!   1: ALC  (0..255, ALC zone 0..145=100px red underline)
-!   2: CMP  (0..30 dB, 0..25 dB -> 7 px/dB)
-!   3: SWR  (0..255, 1.0..3.0=0..89px cyan, >3.0 red)
-!   4: ID   (0..255, 0..25A)
-! Right column (2 framed boxes, x=220..315, bar x=225..310 width 86 px):
-!   Top (y=138..166): VD 10-16V  (VDD 141..226 -> 0..85 px, <11.5V red underline)
-!   Bot (y=169..197): TMP + hex  (raw temperature sensor reading at 0xFF24C5, '--' when 0)
-.Ldo_meters:
-! --- Row 0: PO (payload[100]) ---
-    movi20  #138,r9
-    mova    .Lstr_po,r0
-    bsr     .Lmeter_label
-    mov     r0,r7
-    bsr     .Lleft_track
-    nop
-    mov     r13,r0
-    add     #100,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    movi20  #217,r0                 ! (val * 217) >> 8 maps 208->176, 150->127
-    mulu.w  r10,r0
-    sts     macl,r10
-    shlr8   r10
-    mov.l   .Lcyan_color,r5
-    mov     #127,r0
-    cmp/gt  r0,r10
-    bf      .Lpo_col_ok
-    mov.l   .Lorange_color,r5
-.Lpo_col_ok:
-    bsr     .Lleft_bar
-    mov     r10,r11
-! PO baseline + ticks at 5W(30), 10W(50), 20W(72), 50W(127), 100W(175).
-    mov.l   .Lscale_gray,r5
-    mov     #0,r8
-    movi20  #176,r10
-    bsr     .Lleft_under
-    nop
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    bsr     .Lleft_tick
-    mov     #30,r8
-    bsr     .Lleft_tick
-    mov     #50,r8
-    bsr     .Lleft_tick
-    mov     #72,r8
-    bsr     .Lleft_tick
-    mov     #127,r8
-    movi20  #175,r8
-    bsr     .Lleft_tick
-    nop
-
-! --- Row 1: ALC (payload[102]) ---
-    movi20  #150,r9
-    mova    .Lstr_alc,r0
-    bsr     .Lmeter_label
-    mov     r0,r7
-    bsr     .Lleft_track
-    nop
-    mov     r13,r0
-    add     #102,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    movi20  #176,r0
-    mulu.w  r10,r0
-    sts     macl,r10
-    shlr8   r10                     ! 0..175 px (ALC zone 145 -> 99 px)
-    mov.l   .Lcyan_color,r5
-    mov     #100,r0
-    cmp/gt  r0,r10
-    bf      .Lalc_col_ok
-    mov.l   .Lred_color,r5
-.Lalc_col_ok:
-    bsr     .Lleft_bar
-    mov     r10,r11
-! ALC red zone underline (0..100 px) + gray tail.
-    mov.l   .Lred_color,r5
-    mov     #0,r8
-    bsr     .Lleft_under
-    mov     #100,r10
-    mov.l   .Lscale_gray,r5
-    mov     #100,r8
-    bsr     .Lleft_under
-    mov     #76,r10
-
-! --- Row 2: COMP (payload[103], 0..30 dB) ---
-    movi20  #162,r9
-    mova    .Lstr_cmp,r0
-    bsr     .Lmeter_label
-    mov     r0,r7
-    bsr     .Lleft_track
-    nop
-    mov     r13,r0
-    add     #103,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    mov     #7,r0
-    mulu.w  r10,r0
-    sts     macl,r10                ! 7 px/dB (25 dB = 175 px)
-    mov.l   .Lyellow_color,r5
-    bsr     .Lleft_bar
-    mov     r10,r11
-! COMP baseline + 5/10/15/20/25 dB ticks (35,70,105,140,175).
-    mov.l   .Lscale_gray,r5
-    mov     #0,r8
-    movi20  #176,r10
-    bsr     .Lleft_under
-    nop
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    bsr     .Lleft_tick
-    mov     #35,r8
-    bsr     .Lleft_tick
-    mov     #70,r8
-    bsr     .Lleft_tick
-    mov     #105,r8
-    movi20  #140,r8
-    bsr     .Lleft_tick
-    nop
-    movi20  #175,r8
-    bsr     .Lleft_tick
-    nop
-
-! --- Row 3: SWR (payload[101], 1.5=65->44px, 2.0=95->65px, 3.0=130->89px) ---
-    movi20  #174,r9
-    mova    .Lstr_swr,r0
-    bsr     .Lmeter_label
-    mov     r0,r7
-    bsr     .Lleft_track
-    nop
-    mov     r13,r0
-    add     #101,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    movi20  #176,r0
-    mulu.w  r10,r0
-    sts     macl,r10
-    shlr8   r10                     ! 0..175 px
-! Split bar: 0..89 px cyan (SWR 1.0..3.0), 89..w red (SWR > 3.0).
-    mov     r10,r11
-    mov     #89,r0
-    cmp/gt  r0,r11
-    bf      .Lswr_cyan_only
-    mov.l   .Lcyan_color,r5
-    bsr     .Lleft_bar
-    mov     #89,r11
-! Red upper segment (x = 38+89 .. 38+r10-1).
-    mov.l   .Lred_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    mov     #127,r5                 ! 38 + 89
-    mov     r9,r6
-    add     #1,r6
-    mov     #37,r7
-    add     r10,r7
-    mov     r9,r0
-    add     #6,r0
-    bsr     .Lfill_rect
-    nop
-    bra     .Lswr_scale
-    nop
-.Lswr_cyan_only:
-    mov.l   .Lcyan_color,r5
-    bsr     .Lleft_bar
-    nop
-.Lswr_scale:
-    mov.l   .Lscale_gray,r5
-    mov     #0,r8
-    bsr     .Lleft_under
-    mov     #89,r10
-    mov.l   .Lred_color,r5
-    mov     #89,r8
-    bsr     .Lleft_under
-    mov     #87,r10
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    bsr     .Lleft_tick
-    mov     #44,r8                  ! SWR 1.5
-    bsr     .Lleft_tick
-    mov     #65,r8                  ! SWR 2.0
-    bsr     .Lleft_tick
-    mov     #89,r8                  ! SWR 3.0
-
-! --- Row 4: ID (payload[104], 0..255) ---
-    movi20  #186,r9
-    mova    .Lstr_id,r0
-    bsr     .Lmeter_label
-    mov     r0,r7
-    bsr     .Lleft_track
-    nop
-    mov     r13,r0
-    add     #104,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    movi20  #176,r0
-    mulu.w  r10,r0
-    sts     macl,r10
-    shlr8   r10
-    mov.l   .Lid_color,r5
-    bsr     .Lleft_bar
-    mov     r10,r11
-    mov.l   .Lscale_gray,r5
-    mov     #0,r8
-    movi20  #176,r10
-    bsr     .Lleft_under
-    nop
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    bsr     .Lleft_tick
-    mov     #35,r8
-    bsr     .Lleft_tick
-    mov     #70,r8
-    bsr     .Lleft_tick
-    mov     #105,r8
-    movi20  #140,r8
-    bsr     .Lleft_tick
-    nop
-    movi20  #175,r8
-    bsr     .Lleft_tick
-    nop
-
-! --- Right Top Box: VD 10-16V (x=220..315, y=138..166) ---
-    movi20  #138,r8
-    movi20  #166,r9
-    bsr     .Ldraw_rbox
-    nop
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #224,r5
-    movi20  #141,r6
-    mova    .Lstr_vd,r0
-    bsr     .Ldraw_text
-    mov     r0,r7
-! VD track (x=225..310, y=153..159, width 86 px).
-    movi20  #153,r9
-    bsr     .Lright_track
-    nop
-! Map VDD (payload[105], 141=10.0V .. 226=16.0V) -> 0..86 px (1:1).
-    mov     r13,r0
-    add     #105,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    movi20  #141,r0                 ! 10.0V
-    sub     r0,r10
-    cmp/pz  r10
-    bt      .Lvd_lo_ok
-    mov     #0,r10
-.Lvd_lo_ok:
-    mov     #86,r0
-    cmp/gt  r0,r10
-    bf      .Lvd_hi_ok
-    mov     r0,r10
-.Lvd_hi_ok:
-    mov.l   .Lcyan_color,r5
-    mov     #21,r0                  ! <11.5V warning
-    cmp/ge  r0,r10
-    bt      .Lvd_col_ok
-    mov.l   .Lred_color,r5
-.Lvd_col_ok:
-    bsr     .Lright_bar
-    mov     r10,r11
-! VD underline: 0..21 px red (10..11.5V), 21..86 px gray.
-    mov.l   .Lred_color,r5
-    mov     #0,r8
-    bsr     .Lright_under
-    mov     #21,r10
-    mov.l   .Lscale_gray,r5
-    mov     #21,r8
-    bsr     .Lright_under
-    mov     #65,r10
-
-! --- Right Bottom Box: PA TEMP (x=220..315, y=169..197) ---
-    movi20  #169,r8
-    movi20  #197,r9
-    bsr     .Ldraw_rbox
-    nop
-    mov.l   .Lwhite_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #224,r5
-    movi20  #172,r6
-    mova    .Lstr_tmp,r0
-    bsr     .Ldraw_text
-    mov     r0,r7
-! Show the ADC for diagnostics. A zero reading has no calibrated temperature.
-    mov     r13,r0
-    add     #115,r0
-    mov.b   @r0,r10
-    extu.b  r10,r10
-    tst     r10,r10
-    bt      .Ltmp_unavailable
-    mov     r10,r0
-    shlr2   r0
-    shlr2   r0
-    bsr     .Lnibble_hex
-    nop
-    mov.b   r0,@r15
-    mov     r10,r0
-    and     #0x0f,r0
-    bsr     .Lnibble_hex
-    nop
-    mov.b   r0,@(1,r15)
-    bra     .Ltmp_text
-    nop
-.Ltmp_unavailable:
-    mov     #45,r0
-    mov.b   r0,@r15
-    mov.b   r0,@(1,r15)
-.Ltmp_text:
-    mov     #0,r0
-    mov.b   r0,@(2,r15)
-    mov.l   .Lscale_gray,r5
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #294,r5
-    movi20  #172,r6
-    bsr     .Ldraw_text
-    mov     r15,r7
-
 .Lrestore_color:
     mov     #0,r1
     mov.b   r1,@(AF_DY,r13)
-    mov     #0,r5
-    mov     #0,r6
-    bsr     .Lset_brush
-    mov     r12,r4
     mov.l   @(4,r15),r5
-    bsr     .Lcol
+    bsr     .Lcol_restore
     mov     r12,r4
     mov     #1,r0
     add     #16,r15
@@ -872,33 +572,33 @@ tft_af_menu_touch:
     rts/n
 
     .balign 4
-.Lscale_gray:         .long 0x00607080
 .Lwhite_color:        .long 0x00e8f0f8
-.Lcyan_color:         .long 0x0030b8ff
-.Lorange_color:       .long 0x00ff8820
-.Lyellow_color:       .long 0x00ffcc30
-.Lid_color:           .long 0x00b8e8ff
-.Lred_color:          .long 0x00ff3838
-.Lstr_po:             .asciz "PO"
-    .balign 4
-.Lstr_alc:            .asciz "ALC"
-    .balign 4
-.Lstr_cmp:            .asciz "CMP"
-    .balign 4
-.Lstr_swr:            .asciz "SWR"
-    .balign 4
-.Lstr_id:             .asciz "ID"
-    .balign 4
-.Lstr_vd:             .asciz "VD 10-16V"
-    .balign 4
-.Lstr_tmp:            .asciz "TMP"
-    .balign 4
 
 ! ==================== HELPERS ====================
+! R4=surface, R5=color: edge and interior of the rectangle fill, lines and text.
 .Lcol:
+    sts.l   pr,@-r15
+    mov.l   r4,@-r15
+    mov.l   r5,@-r15
     mov.l   .Lset_color,r0
+    jsr/n   @r0
+    mov.l   @r15+,r5
+    mov.l   @r15+,r4
+    lds.l   @r15+,pr
+    mov.l   .Lset_fill,r0
     jmp     @r0
     nop
+! Leave the stock edge color R5 and a black interior, as before our drawing.
+.Lcol_restore:
+    mov.l   .Lset_color,r0
+    sts.l   pr,@-r15
+    mov.l   r4,@-r15
+    jsr/n   @r0
+    mov.l   @r15+,r4
+    lds.l   @r15+,pr
+    mov     #0,r5
+    bra     .Lset_brush
+    mov     #0,r6
 .Lset_brush:
     mov.l   .Lbrush_fn,r0
     jmp     @r0
@@ -962,176 +662,6 @@ tft_af_menu_touch:
     mov     r12,r4
     mov.l   .Lbrush_fn,r0
     jsr/n   @r0
-    lds.l   @r15+,pr
-    rts/n
-
-.Lmeter_label:
-    sts.l   pr,@-r15
-    mov.l   r7,@-r15
-    mov.l   .Lwhite_hlp,r5
-    bsr     .Lcol
-    mov     r12,r4
-    mov     #4,r5
-    mov     r9,r6
-    mov.l   @r15+,r7
-    bsr     .Ldraw_text
-    nop
-    lds.l   @r15+,pr
-    rts/n
-
-! Left-column bar helpers (r9=row_y, x=38..213 width 176).
-.Lleft_track:
-    sts.l   pr,@-r15
-    mov.l   .Ltrack_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    mov     #38,r5
-    mov     r9,r6
-    add     #1,r6
-    movi20  #213,r7
-    mov     r9,r0
-    add     #6,r0
-    bsr     .Lfill_rect
-    nop
-    lds.l   @r15+,pr
-    rts/n
-
-! r5=color, r9=row_y, r11=width (0..176).
-.Lleft_bar:
-    sts.l   pr,@-r15
-    movi20  #176,r0
-    cmp/gt  r0,r11
-    bf      .Llb_ok
-    mov     r0,r11
-.Llb_ok:
-    tst     r11,r11
-    bt      .Llb_done
-    bsr     .Lcol
-    mov     r12,r4
-    mov     #38,r5
-    mov     r9,r6
-    add     #1,r6
-    mov     #37,r7
-    add     r11,r7
-    mov     r9,r0
-    add     #6,r0
-    bsr     .Lfill_rect
-    nop
-.Llb_done:
-    lds.l   @r15+,pr
-    rts/n
-
-! r5=color, r8=x_offset (0..175), r9=row_y, r10=width.
-.Lleft_under:
-    sts.l   pr,@-r15
-    bsr     .Lcol
-    mov     r12,r4
-    mov     #38,r5
-    add     r8,r5
-    mov     r9,r6
-    add     #8,r6
-    mov     r5,r7
-    add     r10,r7
-    add     #-1,r7
-    mov     r6,r0
-    bsr     .Lfill_rect
-    nop
-    lds.l   @r15+,pr
-    rts/n
-
-! r8=x_offset (0..175), r9=row_y, current color.
-.Lleft_tick:
-    sts.l   pr,@-r15
-    mov     #38,r5
-    add     r8,r5
-    mov     r9,r6
-    add     #8,r6
-    mov     r5,r7
-    mov     r6,r0
-    add     #1,r0
-    bsr     .Lfill_rect
-    nop
-    lds.l   @r15+,pr
-    rts/n
-
-! Right-column framed box (r8=top, r9=bottom, x=220..315).
-.Ldraw_rbox:
-    sts.l   pr,@-r15
-    mov.l   .Lbox_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #220,r5
-    mov     r8,r6
-    movi20  #315,r7
-    bsr     .Ldraw_line
-    mov     r8,r0                   ! top
-    movi20  #220,r5
-    mov     r9,r6
-    movi20  #315,r7
-    bsr     .Ldraw_line
-    mov     r9,r0                   ! bottom
-    movi20  #220,r5
-    mov     r8,r6
-    movi20  #220,r7
-    bsr     .Ldraw_line
-    mov     r9,r0                   ! left
-    movi20  #315,r5
-    mov     r8,r6
-    movi20  #315,r7
-    bsr     .Ldraw_line
-    mov     r9,r0                   ! right
-    lds.l   @r15+,pr
-    rts/n
-
-! Right-column bar helpers (r9=bar_y, x=225..310 width 86).
-.Lright_track:
-    sts.l   pr,@-r15
-    mov.l   .Ltrack_color,r5
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #225,r5
-    mov     r9,r6
-    movi20  #310,r7
-    mov     r9,r0
-    add     #5,r0
-    bsr     .Lfill_rect
-    nop
-    lds.l   @r15+,pr
-    rts/n
-
-.Lright_bar:
-    sts.l   pr,@-r15
-    tst     r11,r11
-    bt      .Lrb_done
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #225,r5
-    mov     r9,r6
-    mov     r5,r7
-    add     r11,r7
-    add     #-1,r7
-    mov     r9,r0
-    add     #5,r0
-    bsr     .Lfill_rect
-    nop
-.Lrb_done:
-    lds.l   @r15+,pr
-    rts/n
-
-.Lright_under:
-    sts.l   pr,@-r15
-    bsr     .Lcol
-    mov     r12,r4
-    movi20  #225,r5
-    add     r8,r5
-    mov     r9,r6
-    add     #7,r6
-    mov     r5,r7
-    add     r10,r7
-    add     #-1,r7
-    mov     r6,r0
-    bsr     .Lfill_rect
-    nop
     lds.l   @r15+,pr
     rts/n
 
@@ -1204,11 +734,9 @@ tft_af_menu_touch:
     nop
 
     .balign 4
-.Lwhite_hlp:          .long 0x00e8f0f8
-.Ltrack_color:        .long 0x0018222c
-.Lbox_color:          .long 0x00788898
 .Lbrush_fn:           .long 0x0c02886c
 .Lset_color:          .long 0x0c0288b0
+.Lset_fill:           .long 0x0c055950
 .Lmove_to:            .long 0x0c028780
 .Lline_to:            .long 0x0c055720
 .Lget_font:           .long 0x0c037314
@@ -1221,3 +749,5 @@ tft_af_menu_touch:
 
     .include "tft_af_waterfall.s"
     .include "tft_af_menu.s"
+    .include "tft_af_tx.s"
+    .include "tft_af_meters.s"

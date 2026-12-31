@@ -1,12 +1,23 @@
-"""Revision shown on the radio's version screen so a flashed AF build can be recognised.
+"""Release version, shared by the MAIN, DSP and TFT images.
 
-MAIN: "V02-A<rev>" (string at 0x3D802).  EDSP: "01-<12+rev>" (mvk immediate, 4-bit range, rev 1..3).
-TFT: not patched (its version report has not been located).  Bump on every image that is flashed.
+The radio's version screen shows "V1X-YZ" for release vX.Y.Z on all three lines, so equal lines mean a matching set.
+The leading 1 keeps the numbers apart from the official ones (MAIN 02-07, DSP 01-12, TFT 02-00).  The MAIN image
+with the RF scope gain shows "VGX-YZ".  Bump per public release: Z for fixes, Y for new features,
+X for incompatible changes.  Test builds before a release are called rc1, rc2, ... and show the same number.
 """
 
-AF_REV = 3
-MAIN_REV = 7  # MAIN is rebuilt more often than the EDSP image; "V02-A<n>" is one character
-if not 1 <= MAIN_REV <= 9:
-    raise ValueError("MAIN_REV must be 1..9")
-if not 1 <= AF_REV <= 3:
-    raise ValueError("AF_REV must be 1..3 (EDSP minor version is a 5-bit signed compact immediate)")
+VERSION = (1, 0, 0)
+if not (0 <= VERSION[0] <= 5 and 0 <= VERSION[1] <= 9 and 0 <= VERSION[2] <= 9):
+    raise ValueError("version does not fit the radio's version screen")  # the DSP major number ends at 15
+LABEL = "v{}.{}.{}".format(*VERSION)
+HIGH, LOW = 10 + VERSION[0], 10 * VERSION[1] + VERSION[2]
+CODE = f"{HIGH}{LOW:02}"  # "1XYZ", used in the file names
+
+
+def variant(letter):
+    """The code with another first character: "GXYZ"."""
+    return letter + CODE[1:]
+
+
+def screen(code):
+    return f"V{code[:2]}-{code[2:]}"

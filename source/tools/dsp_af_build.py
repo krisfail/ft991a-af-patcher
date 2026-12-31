@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from . import dsp_af_dat
+from .af_version import LOW
 from .dsp import STOCK_MEMBER, read_member
 
 TOOLS = Path("work/toolchain/build-af-c6x-link")
@@ -14,9 +15,9 @@ SOURCE = Path(__file__).with_name("dsp_af_code.s")
 STOCK_ZIP = Path("FT-991A_FW-DSP_V0112.zip")
 CODE_ADDRESS = 0x11838400  # above the stock stack top 0x11835E04, 32-byte aligned
 STATE_ADDRESS = 0x11838000
-STATE_SIZE = 288
+STATE_SIZE = 340
 STOCK_SYMBOLS = {"STOCK_LAST": 0x11810D38, "STOCK_LOOP": 0x1180EB20, "ENQUEUE": 0x1180F2E0}
-ENTRY_SYMBOLS = {0x118092B8: "af_capture", 0x1180EC70: "af_stock_reply", 0x11815040: "af_send"}
+ENTRY_SYMBOLS = {0x118092B8: "af_capture", 0x1180EC70: "af_stock_reply", 0x1180EC90: "af_version", 0x11815040: "af_send"}
 
 
 def _run(*command):
@@ -35,7 +36,7 @@ def assemble(work):
     if missing:
         raise FileNotFoundError(f"C674x GNU binutils not built: {missing}")
     obj, elf, flat = work / "af.o", work / "af.elf", work / "af.bin"
-    _run(exes["as"], "-mlittle-endian", "-march=c674x", "-o", obj, SOURCE)
+    _run(exes["as"], "-mlittle-endian", "-march=c674x", "--defsym", f"AF_LOW={LOW}", "-o", obj, SOURCE)
     defs = [f"--defsym={n}={a:#x}" for n, a in STOCK_SYMBOLS.items()]
     _run(exes["ld"], f"-Ttext={CODE_ADDRESS:#x}", "-e", "af_capture", *defs, "-o", elf, obj)
     _run(exes["objcopy"], "-O", "binary", "-j", ".text", elf, flat)

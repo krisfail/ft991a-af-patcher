@@ -4,15 +4,17 @@
    0x3D820 in the unused SFL tail.  Only fixed stock addresses are absolute.
 
    RAM (stock-unreferenced, inside the reset clear range FF2002-FFBFFF):
-     bank0 0xFFB600..B6FF, bank1 0xFFB700..B7FF, metadata 0xFFB900..B90E
+     bank0 0xFFB600..B6FF, bank1 0xFFB700..B7FF, metadata 0xFFB900..B947
      B900 state 0 idle/1 seq/2 samples/3 checksum   B901 pending: bit0 AF, bit1 stock escape
      B902 sequence   B903 running checksum          B904 write pointer (long)
      B908 active bank   B909 claimed bank+1 (0 none)   B90A fresh
      B90B published sequence   B90C drop (target bank was claimed)
-     B90D telemetry-only screen ticks   B90E telemetry-only sequence */
+     B90D telemetry-only screen ticks   B90E telemetry-only sequence
+     B910..B949 tune carrier and SWR sweep (main_tune.asm) */
 
         .h8300sx
         .section .text
+        .include "main_tune.asm"
 
 /* Entered by JMP from 0x69FE (RDR2 byte in R0L; ER0 already pushed by the stock
    ISR; R0H is free).  The patched-out stock instruction is re-executed on the
@@ -200,7 +202,9 @@ wrapper:
         jsr     @0x2cbaa:24             /* 81-byte common body at 0xFF2708 */
         mov.b   @0xff2708:32,r0l
         bne     reject:16                /* normal radio screen only (RX, TX, and CLAR allowed) */
-        btst    #7,@0xff2050:32         /* stock TX flag read by body builder 0x2CBE4 */
+        btst    #7,@0xff200b:32         /* transmitting (set at 0x3546E, cleared at 0x358C8) */
+        bne     meters_without_audio:16
+        mov.b   @T_MODE:32,r0l          /* tune or sweep: the frame carries its state, also between points */
         bne     meters_without_audio:16
         mov.b   @0xff206a:32,r0l        /* active MAIN mode */
         and.b   #0x0f,r0l
@@ -269,15 +273,26 @@ copy:
 pack_telemetry:
         /* Pack 17-byte tail telemetry at 0xFF2862..0xFF2872:
            [0..5]   PO, SWR, ALC, COMP(0..30), IDD, VDD
-           [6..9]   CONTOUR freq(BE16, 0=OFF), gain(s8), width(1..11)
+           [6..9]   CONTOUR freq(BE16, 0=OFF), gain(s8), width(1..11) | TX << 7
            [10..11] NOTCH freq(BE16, Hz, 0=OFF)
            [12..13] APF word(BE16, 0=OFF)
            [14]     DNR level(0=OFF, 1..15)
            [15]     PA TH raw ADC (0xFF24C6, Q3014 Y1 -> AN3)
            [16]     RX AF passband centre (20 Hz units, 0 unavailable) */
+        mov.b   @T_MODE:32,r0l          /* sweep: the live meters drop to 0 between the points */
+        cmp.b   #2,r0l
+        bne     live_meters
+        mov.w   @T_METERS:32,r0
+        mov.b   r0h,@er3+
+        bra     swr_in_range
+live_meters:
         mov.b   @0xff976b:32,r0l        /* PO (0..255) */
         mov.b   r0l,@er3+
         mov.b   @0xff9769:32,r0l        /* SWR (0..255) */
+        btst    #3,@0xff200d:32         /* 5:1 or more: the stock 8-bit scaling wraps above 7:1 */
+        beq     swr_in_range
+        mov.b   #0xff,r0l
+swr_in_range:
         mov.b   r0l,@er3+
         mov.b   @0xff24da:32,r0l        /* ALC (0..255) */
         mov.b   r0l,@er3+
@@ -296,6 +311,15 @@ pack_telemetry:
         mov.b   r0l,@er3+
         mov.b   @0xffb3f2:32,r0l        /* CONTOUR width (1..11) */
         and.b   #0x0f,r0l
+        btst    #7,@0xff200b:32
+        bne     width_tx
+        mov.b   @T_MODE:32,r0h          /* keep the TX meters between the points of a sweep */
+        beq     width_rx
+        cmp.b   #3,r0h
+        beq     width_rx
+width_tx:
+        bset    #7,r0l                  /* transmitting */
+width_rx:
         mov.b   r0l,@er3+
         mov.l   er3,@-er7
         jsr     @0x6892:24              /* stock DSP NOTCH word (0=OFF) */
@@ -326,6 +350,8 @@ release_rejected:
         bra     stock20:16
 meters_without_audio:
         bclr    #0,@0xffb90a:32
+        mov.w   #1500,r0
+        mov.w   r0,@T_SCREEN:32         /* the normal screen is being served */
 telemetry_tick:
         mov.b   @0xffb90d:32,r0l
         inc.b   r0l
@@ -336,13 +362,25 @@ telemetry_tick:
         mov.b   #0xff,@er3+
         mov.b   #0x41,@er3+
         mov.b   #0x46,@er3+
-        mov.b   #0x02,@er3+             /* telemetry-only: PCM remains zero from 0x2CB70 */
+        mov.b   #0x02,@er3+             /* telemetry-only: rest of PCM stays zero from 0x2CB70 */
         mov.w   #0,@er3+                /* SHIFT unavailable */
         mov.w   #0,@er3+                /* WIDTH unavailable */
         mov.b   @0xffb90e:32,r0l        /* independent telemetry sequence */
         mov.b   r0l,@er3+
         inc.b   r0l
         mov.b   r0l,@0xffb90e:32
+        mov.l   @0xff23d0:32,er0        /* PCM[0..3]: TX frequency (Hz), PCM[4]: raw forward power */
+        mov.w   e0,@er3+
+        mov.w   r0,@er3+
+        mov.b   @0xff24cf:32,r0l
+        mov.b   r0l,@er3+
+        mov.l   #T_MODE,er2             /* PCM[5..45]: tune and sweep state */
+        mov.b   #T_FRAME,r1l
+copy_tune:
+        mov.b   @er2+,r0l
+        mov.b   r0l,@er3+
+        dec.b   r1l
+        bne     copy_tune
         mov.l   #0xff2862,er3
         bra     pack_telemetry:16
 telemetry_wait:

@@ -36,7 +36,7 @@ def main():
     parser.add_argument("--dsp-dnr", type=Path, help="EDSP image built with --dnr-patch (third-party constants)")
     parser.add_argument("--main-rf", type=Path, help="MAIN image from tools.sp9_rf_gain (RF scope gain variant)")
     parser.add_argument("--tft-rf", type=Path, help="TFT image from tools.sp9_rf_gain (RF scope gain variant)")
-    parser.add_argument("--label", required=True, help="release label, e.g. r15")
+    parser.add_argument("--label", required=True, help="release label, e.g. v1.0.0")
     parser.add_argument("--out", type=Path, default=ROOT / "patcher" / "recipes")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

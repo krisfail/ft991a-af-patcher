@@ -11,6 +11,8 @@
     .global tft_af_softkeys
     .global tft_af_draw_scope
     .global tft_af_draw_menu
+    .global tft_af_draw_meter
+    .global tft_af_rf_shade
     .global tft_af_state
 
 ! Called at 0x0C01ACF2 (before tft_af_receive) with R4=command byte.
@@ -42,7 +44,8 @@
     rts/n
 
 ! R4 points to the common UI body. Byte 8 packs both VFO modes; byte 7
-! selects the active VFO/memory. Byte 1 bits 5/6 indicate TX. Byte 34 bit 7 selects
+! selects the active VFO/memory. Byte 1 bits 5/6 are part of the C4FM type (MAIN 0x2CBE4), not a
+! TX flag; TX frames arrive as meter-only packets. Byte 34 bit 7 selects
 ! the C4FM status panel. Preserve it separately from analog VFO modes.
 .Lsource:
     mov.b   @(7,r4),r0
@@ -80,7 +83,10 @@ tft_af_receive:
     bsr     .Lis_af_frame
     mov     r5,r1
     lds.l   @r15+,pr
-    bf      .Lwire_stock
+    bt      .Lwire_af
+    bra     .Lwire_stock
+    nop
+.Lwire_af:
 
 ! Present the frame as 0x40 so the post-dispatch step does not post 0x1006.
     mov.l   .Lcmd_cell,r0
@@ -90,6 +96,11 @@ tft_af_receive:
     mov.b   @(1,r5),r0         ! Normal radio screen only (RX, TX, and CLAR all allowed).
     tst     r0,r0
     bf      .Lwire_drop
+
+    sts.l   pr,@-r15
+    mov.l   .Lcw_frame,r0
+    jsr/n   @r0                 ! CW key bits, SWR sweep; keeps R1 and R5
+    lds.l   @r15+,pr
 
 ! Compute the FFT into the private workspace (in-place staging at workspace[0..95])
 ! without clearing state[0], so a concurrent UI redraw never falls back to the stock
@@ -101,7 +112,7 @@ tft_af_receive:
     mov.b   @r0,r0
     cmp/eq  #2,r0
     bt      .Lwire_publish
-    mov.b   @(2,r5),r0          ! TX telemetry has no AF samples
+    mov.b   @(2,r5),r0          ! C4FM type
     tst     #0x60,r0
     bf      .Lwire_publish
     mov.b   @(35,r5),r0         ! C4FM uses a separate audio path
@@ -190,6 +201,26 @@ tft_af_receive:
     mov.b   r0,@(124,r2)       ! one waterfall row per published snapshot
     mov     #100,r0            ! Expire after 100 normal-screen redraws without fresh audio.
     mov.b   r0,@r2
+    mov.b   @(113,r2),r0       ! CONTOUR width; bit 7 = transmitting
+    cmp/pz  r0
+    bt/s    .Lwire_tx_store
+    mov     #0,r3
+    movi20  #-273,r0           ! frame[91..95]: TX frequency (u32, Hz) and raw forward power
+    add     r0,r1
+    mov     #4,r7
+.Lwire_tx_freq:
+    mov.b   @r1+,r0
+    extu.b  r0,r0
+    shll8   r3
+    dt      r7
+    bf/s    .Lwire_tx_freq
+    or      r0,r3
+    mov.l   r3,@(1156,r2)      ! one write: the UI may be reading it
+    mov.b   @r1,r0
+    mov.b   r0,@(1155,r2)
+    mov     #25,r3             ! dual meter for 25 redraws (about 1 s) unless renewed
+.Lwire_tx_store:
+    mov.b   r3,@(1154,r2)
 .Lwire_drop:
     rts/n
 .Lwire_stock:
@@ -224,7 +255,7 @@ tft_af_rf_marker:
     rts/n
 
 ! CMT0 timer ISR touch wrapper (0x0C003A08 -> 0x0C01CF70).
-! Cycles display_mode (state[2]: 0=AF-FFT, 1=Multi-meter, 2=Stock RF scope) on a
+! Cycles display_mode (state[2]: 0=AF-FFT, 1=Multi-meter, 2=Stock RF scope, 3=SWR plot, 4=CW decoder) on a
 ! debounced rising-edge tap inside the unassigned SCP area (x=2..317, y=137..197)
 ! on normal-screen layouts (Layout 0..2).
 ! state[121] is an unsigned lockout counter:
@@ -290,8 +321,16 @@ tft_af_touch:
     cmp/gt  r0,r5
     bt      .Ltouch_done
     mov.b   @(2,r2),r0
-    add     #1,r0
     cmp/eq  #3,r0
+    bf      .Ltouch_cycle
+    mov.l   .Lcw_touch,r0       ! TUNE and SWEEP
+    jsr/n   @r0
+    tst     r0,r0
+    bf      .Ltouch_done
+    mov     #3,r0
+.Ltouch_cycle:
+    add     #1,r0
+    cmp/eq  #5,r0
     bf      .Ltouch_store
     mov     #0,r0
 .Ltouch_store:
@@ -309,6 +348,8 @@ tft_af_touch:
     bra     .Ltouch_done
     nop
 .Ltouch_clear:
+    mov.l   .Lcw_release,r0
+    jsr/n   @r0
     mov     r2,r0
     mov     #0,r4
     mov.b   r4,@(r0,r1)
@@ -320,6 +361,20 @@ tft_af_draw_menu:
     mova    .Laf_state,r0
     mov     r0,r5
     mov.l   .Lext_menu,r0
+    jmp     @r0
+    nop
+
+! Meter call at the end of the normal-screen scope callback (R4=common body).
+tft_af_draw_meter:
+    mova    .Laf_state,r0
+    mov     r0,r5
+    mov.l   .Lext_meter,r0
+    jmp     @r0
+    nop
+
+! Color choice of the stock RF waterfall writer; needs the caller's R12 and stack unchanged.
+tft_af_rf_shade:
+    mov.l   .Lext_shade,r0
     jmp     @r0
     nop
 
@@ -359,12 +414,27 @@ tft_af_draw_scope:
     bf/s    .Lwf_zero
     add     #2,r3
 .Lwf_clean:
-    mov.b   @(2,r1),r0         ! mode: 0=AF-FFT, 1=Multi-meter, 2=stock RF scope
-    cmp/eq  #2,r0
-    bt      .Laf_draw_return
     mov.b   @r8,r0             ! body[0] == 0: normal radio screen (RX/TX/CLAR allowed)
     tst     r0,r0
     bf      .Laf_draw_return
+    mov.b   @(2,r1),r0         ! mode: 0=AF-FFT, 1=Multi-meter, 2=stock RF scope, 3=SWR plot, 4=CW decoder
+    cmp/eq  #2,r0
+    bf      .Laf_draw_local
+    tst     r10,r10
+    bt      .Laf_draw_return
+    mov     r1,r8
+    mov.l   .Lstock_get_frame,r0
+    jsr     @r0
+    mov     #0x21,r4
+    tst     r0,r0
+    bt      .Laf_draw_return
+    mov     r0,r5
+    mov.l   .Lext_span,r0
+    jsr     @r0
+    mov     r8,r4
+    bra     .Laf_draw_return
+    nop
+.Laf_draw_local:
     tst     r10,r10
     bf      .Laf_draw_gate
     mov.l   .Lstock_get_frame,r0
@@ -418,7 +488,11 @@ tft_af_draw_scope:
     bra     .Laf_draw_unlock
     nop
 .Laf_draw_meters:
+    cmp/eq  #1,r0
     mov.l   .Lext_meters,r0
+    bt      .Laf_draw_panel
+    mov.l   .Lext_swr,r0
+.Laf_draw_panel:
     jsr/n   @r0
 .Laf_draw_unlock:
     mov     #0,r0
@@ -454,8 +528,15 @@ tft_af_draw_scope:
 .Lext_meters:      .long 0x0c261004
 .Lext_menu:        .long 0x0c261008
 .Lext_menu_touch:  .long 0x0c26100c
+.Lext_meter:       .long 0x0c261010
+.Lext_shade:       .long 0x0c261014
+.Lext_span:        .long 0x0c261018
+.Lext_swr:         .long 0x0c26101c
+.Lcw_frame:        .long 0x0c268520
+.Lcw_touch:        .long 0x0c268524
+.Lcw_release:      .long 0x0c268528
 tft_af_state:
 .Laf_state:
-    .space 128 + 1024 + 8           ! +1152: AF_DY, +1153: AF gain (signed, 3 dB steps); see tft_af_scope.s
+    .space 128 + 1024 + 8           ! +1152: AF_DY, +1153: AF gain (signed, 3 dB steps), +1154..: TX (tft_af_tx.s)
 
     .include "tft_af_fft.s"

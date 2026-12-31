@@ -58,7 +58,7 @@ def run(folder, ask=input, say=print):
             missing = tr("(not found; enter this number to select it)", "(見つかりません．番号を選んで指定してください)")
             say(f" {key}) {LABELS[name]:<24} {path.name if path else missing}")
         say(tr(" 4) DNR coefficients (DSP)   ", " 4) DNR 係数入りの DSP      ") + ("ON" if options["dnr"] else "OFF"))
-        say(tr(" 5) RF scope gain (MAIN/TFT) ", " 5) RF スコープのゲイン     ") + ("ON  (SP9TKN, GPL-3.0)" if options["rf"] else "OFF"))
+        say(tr(" 5) RF scope gain, dial accel.", " 5) RF スコープのゲインとダイヤル加速 ") + ("ON  (SP9TKN, GPL-3.0)" if options["rf"] else "OFF"))
         say(tr(" 6) Output folder            ", " 6) 出力先                  ") + str(options["out"]))
         say(tr(" 7) Scan folder again   8) 日本語   r) Build   q) Quit", " 7) フォルダを再検索   8) English   r) 作成   q) 終了"))
         try:

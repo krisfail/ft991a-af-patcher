@@ -3,7 +3,7 @@
     python apply_patch.py            (no options: text menu; finds the official files in the current folder)
     python apply_patch.py --main FT-991A_MAIN_V0207.zip --tft TFW_V0200.zip --dsp FT-991A_FW-DSP_V0112.zip --out out
     add --dnr to use recipes/dsp-dnr.json (DNR coefficients) instead of recipes/dsp.json
-    add --rf-gain for the RF scope SPECTRUM GAIN of SP9TKN (GPL-3.0) in the MAIN and TFT images
+    add --rf-gain for the RF scope SPECTRUM GAIN and PROGRESSIVE DIAL of SP9TKN (GPL-3.0) in the MAIN and TFT images
     add --lang en or --lang ja to choose the message language (default: from the system locale)
 
 Each input may be the official ZIP or the extracted firmware file.  The recipes contain only bytes written by
@@ -105,8 +105,8 @@ def main():
     parser.add_argument("--dsp", type=Path, required=True, help=tr("official DSP V01.12 (ZIP or .dat)", "純正の DSP V01.12（ZIP または .dat）"))
     parser.add_argument("--dnr", action="store_true", help=tr("build the DSP file with the DNR coefficients", "DNR 係数入りの DSP を作る"))
     parser.add_argument("--rf-gain", action="store_true", help=tr(
-        "add the RF scope gain (SP9TKN, GPL-3.0; MENU 154 and C.S long press). Changes the MAIN and TFT file names. See THIRD_PARTY.md",
-        "RF スコープのゲイン（SP9TKN，GPL-3.0．MENU 154 と C.S 長押し）を加える．MAIN と TFT のファイル名が変わる．THIRD_PARTY.md を参照"))
+        "add the RF scope gain and the main dial acceleration (SP9TKN, GPL-3.0; MENU 154 and C.S long press, MENU 155). Changes the MAIN and TFT file names. See THIRD_PARTY.md",
+        "RF スコープのゲイン（MENU 154 と C.S 長押し）とメインダイヤルの加速（MENU 155）を加える（SP9TKN，GPL-3.0）．MAIN と TFT のファイル名が変わる．THIRD_PARTY.md を参照"))
     parser.add_argument("--recipes", type=Path, default=HERE / "recipes")
     parser.add_argument("--out", type=Path, required=True, help=tr("output folder (new or empty)", "出力先（新規または空のフォルダ）"))
     args = parser.parse_args()

@@ -218,7 +218,6 @@
     mov.w   r0,@(4,r15)
     mov     r2,r0
     shll2   r0
-    shll2   r0
     mov     r0,r1
     mova    .Lwf_palette,r0
     add     r1,r0
@@ -243,7 +242,7 @@
 .Lwf_history: .long 0x0c267a00
 .Lwf_fill:    .long GD_FILL
 .Lwf_palette:
-    .long 0x00000000,0x00000820,0x00001040,0x00001860
-    .long 0x00002080,0x000028a0,0x000030c0,0x000038e0
-    .long 0x000040ff,0x000050ff,0x000060ff,0x000080ff
-    .long 0x0000a0ff,0x0000c0ff,0x0000e0ff,0x0000ffff
+    .long 0x00000000,0x00001028,0x00002048,0x00003070
+    .long 0x00004898,0x000068c0,0x000090e0,0x0000b8f0
+    .long 0x0010d8f0,0x0040f0d0,0x0080f890,0x00c0f850
+    .long 0x00f0f030,0x00ffc820,0x00ff9018,0x00ff5010

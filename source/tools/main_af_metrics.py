@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 from .main import MAIN_MEMBER, decode, recover_key, select
-from .af_version import MAIN_REV
+from . import af_version
 from .main_af_code import PATCH, SYMBOLS
 
 STOCK_SFL_SHA256 = "17e24a1a96403c9e8a2075db0ccd6586a1591404fa62239178c491d7ef4622cd"
@@ -25,7 +25,13 @@ STOCK_CHECKSUM = 0x036D3CAE
 # 0x3D802..0x3D81B are copied to the version screen (0x2FA00: 13 bytes, or 6 from 0x3D80F), so the
 # added code starts after them.
 CODE_ADDRESS = 0x3D820
-VERSION_PATCH = (0x3D802, b"V02-07", f"V02-A{MAIN_REV}".encode("ascii"))
+VERSION_PATCH = (0x3D802, b"V02-07", af_version.screen(af_version.CODE).encode("ascii"))
+# Let MENU 116 and CAT EX116 select the 5/10/20 kHz scope spans MAIN already implements (lower limit index 3 -> 0).
+# Patch by fregster/FT991-A, patches/scope-spans (MIT, see THIRD_PARTY.md).
+SPAN_PATCHES = (
+    (0x17F80, bytes.fromhex("a8034402f803"), bytes.fromhex("a8104502f800")),
+    (0x1DD2C, bytes.fromhex("79230003"), bytes.fromhex("79230000")),
+)
 CHUNK = 16  # the stock image uses 16-byte S3 records
 IMAGE_END = 0x60000
 
@@ -43,6 +49,10 @@ HOOKS = (
     # 0x20 scheduler entry: `jsr @0x2cb9c:24`.
     (0x2C676, bytes.fromhex("5e02cb9c"), "wrapper", b""),
 )
+# Tune carrier and SWR sweep (main_tune.asm): the last call of the main loop, and the long-press table
+# entries of the unused keys 53 and 54 (touch codes 5 and 6, stock entry: a bare RTS).
+TUNE_CALL = (0x2793C, bytes.fromhex("5e00511c"), "tune_stage")
+TUNE_KEYS = ((0x15E16, "tune_key"), (0x15E1A, "sweep_key"))
 
 
 def _jmp(address: int) -> bytes:
@@ -55,12 +65,22 @@ RX_ONLY = False  # diagnostic: bank AF frames but never send 0x72 (no 0x2C676 ho
 def use_rx_only() -> None:
     global RX_ONLY, VERSION_PATCH
     RX_ONLY = True
-    VERSION_PATCH = (VERSION_PATCH[0], VERSION_PATCH[1], f"V02-R{MAIN_REV}".encode("ascii"))
+    VERSION_PATCH = (VERSION_PATCH[0], VERSION_PATCH[1], af_version.screen(af_version.variant("R")).encode("ascii"))
 
 
 def hook_replacements() -> list[tuple[int, bytes, bytes]]:
     return [(address, expected, _jmp(CODE_ADDRESS + SYMBOLS[symbol]) + pad)
             for address, expected, symbol, pad in (HOOKS[:1] if RX_ONLY else HOOKS)]
+
+
+def edits() -> list[tuple[int, bytes, bytes]]:
+    """Same-length stock byte replacements besides the two hooks."""
+    def entry(symbol):
+        return (CODE_ADDRESS + SYMBOLS[symbol]).to_bytes(3, "big")
+
+    address, expected, symbol = TUNE_CALL
+    return [VERSION_PATCH, *SPAN_PATCHES, (address, expected, expected[:1] + entry(symbol)),
+            *((slot, bytes.fromhex("00015442"), b"\0" + entry(symbol)) for slot, symbol in TUNE_KEYS)]
 
 
 def assemble() -> tuple[bytes, dict[str, int]]:
@@ -71,7 +91,7 @@ def assemble() -> tuple[bytes, dict[str, int]]:
     with TemporaryDirectory(prefix="main_af_") as temp_dir:
         temp = Path(temp_dir)
         obj, flat = temp / "af.o", temp / "af.bin"
-        subprocess.run([str(AS), "-mach=h8300sx", "-o", str(obj), str(ASM)], check=True)
+        subprocess.run([str(AS), "-mach=h8300sx", "-I", str(ASM.parent), "-o", str(obj), str(ASM)], check=True)
         subprocess.run([str(OBJCOPY), "-O", "binary", "-j", ".text", str(obj), str(flat)], check=True)
         relocations = subprocess.run([str(OBJDUMP), "-r", str(obj)], check=True,
                                      capture_output=True, text=True).stdout
@@ -92,12 +112,12 @@ def assemble() -> tuple[bytes, dict[str, int]]:
             blob[at:at + size] = displacement.to_bytes(size, "big", signed=True)
         elif kind == "R_H8_DIR24R8":
             blob[at:at + 3] = value.to_bytes(3, "big")
-        elif kind in ("R_H8_DIR24A8", "R_H8_DIR32A16"):
+        elif kind in ("R_H8_DIR24A8", "R_H8_DIR32A16", "R_H8_DISP32A16"):
             if int.from_bytes(blob[at:at + 4], "big") != value:
                 raise ValueError(f"unexpected in-place addend at {at:#x}")
         else:
             raise ValueError(f"unsupported relocation {kind}")
-    return bytes(blob), {name: offset for name, offset in symbols.items() if name in {"hook", "wrapper"}}
+    return bytes(blob), {name: offset for name, offset in symbols.items() if name in {"hook", "wrapper", "tune_stage", "tune_key", "sweep_key"}}
 
 
 def _decoded_records(sfl: bytes) -> tuple[bytes, bytes, list[bytes]]:
@@ -179,7 +199,7 @@ def _added_ranges() -> list[tuple[int, int]]:
 
 def _checksum_delta(hooks) -> int:
     delta = sum(PATCH) - 0xFF * len(PATCH)
-    return delta + sum(sum(new) - sum(old) for _, old, new in [*hooks, VERSION_PATCH])
+    return delta + sum(sum(new) - sum(old) for _, old, new in [*hooks, *edits()])
 
 
 def _validate_hooks(hooks) -> None:
@@ -209,7 +229,7 @@ def build(sfl: bytes) -> bytes:
     if records[-1][:2] not in (b"S7", b"S8", b"S9"):
         raise ValueError("missing S-record entry record")
     entry = records[-1]
-    for address, expected, replacement in [*hooks, VERSION_PATCH]:
+    for address, expected, replacement in [*hooks, *edits()]:
         _patch_bytes(records, address, expected, replacement)
     added = [_s3_record(address, PATCH[address - CODE_ADDRESS:address - CODE_ADDRESS + size])
              for address, size in _added_ranges()]
@@ -234,7 +254,7 @@ def verify(stock_sfl: bytes, candidate_sfl: bytes) -> None:
     _validate_hooks(hooks)
     expected = bytearray(original.data)
     expected[CODE_ADDRESS:CODE_ADDRESS + len(PATCH)] = PATCH
-    for address, old, new in [*hooks, VERSION_PATCH]:
+    for address, old, new in [*hooks, *edits()]:
         if bytes(expected[address:address + len(old)]) != old:
             raise ValueError(f"stock bytes at {address:#x} differ from the hook's expectation")
         expected[address:address + len(new)] = new
@@ -246,7 +266,7 @@ def verify(stock_sfl: bytes, candidate_sfl: bytes) -> None:
         raise ValueError("candidate differs outside the MAIN AF hooks and added S-records")
     changed = {i for i, (a, b) in enumerate(zip(original.data, candidate.data)) if a != b}
     allowed = {CODE_ADDRESS + i for i, v in enumerate(PATCH) if v != 0xFF}
-    for address, old, new in [*hooks, VERSION_PATCH]:
+    for address, old, new in [*hooks, *edits()]:
         allowed.update(address + i for i, (a, b) in enumerate(zip(old, new)) if a != b)
     if changed != allowed:
         raise ValueError("unexpected changed byte set")
@@ -303,7 +323,7 @@ def main() -> int:
         print(f"SFL SHA-256 {sha256(candidate).hexdigest()}")
         print(f"added code {len(PATCH)} bytes at 0x{CODE_ADDRESS:05X}")
         print(f"version string {VERSION_PATCH[2].decode()} at 0x{VERSION_PATCH[0]:05X}")
-        print("verified: image differs only by the two hooks, the version string and the added S3 records")
+        print("verified: image differs only by the two hooks, the version string, the scope span limits, the tune call and keys, and the added S3 records")
     except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as error:
         parser.exit(2, f"ERROR: {error}\n")
     return 0

@@ -189,7 +189,7 @@ function flashCard(component) {
       else await flashTft(transport, bytes, options);
       status.className = "ok";
       status.textContent = component === "DSP"
-        ? tr("All data has been sent. The DSP does not report when writing has finished, so turn the radio off as described below and then check its display.", "送信を完了しました．DSP は無線機側の書き込み完了を確認できないため，下記の手順で電源を切ってから，無線機の表示を確認してください．")
+        ? tr("All data has been sent. The DSP does not report when writing has finished, so follow the steps below, then check the DSP line of the radio's version screen ([A=B] + [A/B] + power).", "送信を完了しました．DSP は無線機側の書き込み完了を確認できないため，下記の手順を終えてから，無線機のバージョン画面（[A=B] + [A/B] + 電源）の DSP の行を確認してください．")
         : component === "TFT"
           ? tr("The radio reported completion. Do not turn it off until the screen comes back.", "無線機が完了を通知しました．画面の表示が戻るまで電源を切らないでください．")
           : tr("Writing is complete.", "書き込みを完了しました．");

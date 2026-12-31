@@ -1,4 +1,4 @@
-"""Overlay SP9TKN's SCOPE SPECTRUM GAIN (GPL-3.0, third_party/sp9tkn-spectrum-gain) on the AF-FFT MAIN/TFT images.
+"""Overlay SP9TKN's SCOPE SPECTRUM GAIN and PROGRESSIVE DIAL (GPL-3.0, third_party/sp9tkn-spectrum-gain) on the AF-FFT MAIN/TFT images.
 
 MAIN: the vendored builder runs on the flat image of our MAIN candidate with its code moved behind our
 added code (the original base 0x3D810 collides with ours at 0x3D820..).  TFT: its two stubs go into the
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import main_af_metrics as am
 from .main import decode, recover_key
+from . import af_version
 from .tft_af_patch import CODE, CODE_LIMIT
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,16 +22,16 @@ VENDOR = ROOT / "third_party" / "sp9tkn-spectrum-gain" / "tools"
 TFT_BASE = 0x0C000000
 VERSION_AT = am.VERSION_PATCH[0]
 STOCK_COLUMN = 0x0C0159E0
-# Zero-filled TFT area behind our ext code (0x261000..+0xCE8) and before the waterfall history (0x267A00).
-TFT_GAIN_STUB = 0x0C262000      # value scaling, replaces the three get(33) calls
-TFT_NUMBER_STUB = 0x0C262100    # draws the gain number after the stock column writer
-TFT_NUMBER_STATE = 0x0C262300   # 8 bytes of scratch (character buffer)
+# Zero-filled TFT area (unused waterfall LMA, up to 0x269399) behind the SWR points (0x268000..0x2681FF).
+TFT_GAIN_STUB = 0x0C268200      # value scaling, replaces the three get(33) calls
+TFT_NUMBER_STUB = 0x0C268300    # draws the gain number after the stock column writer
+TFT_NUMBER_STATE = 0x0C268500   # 8 bytes of scratch (character buffer)
 
 
 def _vendor():
     sys.path.insert(0, str(VENDOR))
     try:
-        return [importlib.import_module(name) for name in ("build_test", "build_test08", "build_test09", "build_test10")]
+        return [importlib.import_module(name) for name in ("build_test", "build_test08", "build_test09", "build_test10", "build_test12")]
     finally:
         sys.path.remove(str(VENDOR))
 
@@ -53,21 +54,22 @@ def _runs(before, after):
 
 def build_main(sfl):
     """sfl: our MAIN candidate (tools.main_af_metrics.build).  Returns the SFL with SP9TKN's code added."""
-    b, b8, _, b10 = _vendor()
+    b, b8, _, b10, b12 = _vendor()
     image = decode(sfl)
     flat = bytearray(image.data)
     base = handler_base()
-    if flat[base:base + 0x400] != b"\xff" * 0x400:
+    if flat[base:base + 0x800] != b"\xff" * 0x800:
         raise ValueError("SP9TKN code destination is not erased")
     b.HANDLER_BASE = base
     top, handlers, _ = b.build_main(flat)
     top, *_ = b8.add_stubs(flat, top, handlers)
     top, _ = b10.add_tx(flat, top, handlers)
+    top, _ = b12.add_progressive(flat, top, handlers, fm=True, fast=True)  # the variant upstream uses
     if top >= 0x40000:
         raise ValueError("SP9TKN code does not fit the MAIN image")
-    if flat[VERSION_AT:VERSION_AT + 6] != f"V02-A{am.MAIN_REV}".encode("ascii"):
+    if flat[VERSION_AT:VERSION_AT + 6] != af_version.screen(af_version.CODE).encode("ascii"):
         raise ValueError("unexpected MAIN version string")
-    flat[VERSION_AT + 4] = ord("G")  # version screen: V02-G<rev> = AF build with the RF scope gain
+    flat[VERSION_AT:VERSION_AT + 6] = af_version.screen(af_version.variant("G")).encode("ascii")
 
     header, _, records = am._decoded_records(sfl)
     for start, end in _runs(image.data, flat):
@@ -94,23 +96,23 @@ def main():
 
     from .main import MAIN_MEMBER, select
 
-    parser = argparse.ArgumentParser(description="write the AF images with SP9TKN's RF scope gain added (offline files only)")
+    parser = argparse.ArgumentParser(description="write the AF images with SP9TKN's RF scope gain and progressive dial added (offline files only)")
     parser.add_argument("--main-zip", type=Path, required=True, help="official FT-991A_MAIN_V0207.zip")
-    parser.add_argument("--tft", type=Path, required=True, help="TFT AF image from tools.tft_af_patch (TFT_AF_R18.bin)")
+    parser.add_argument("--tft", type=Path, required=True, help="TFT AF image from tools.tft_af_patch (TFT_AF_V1XYZ.bin)")
     parser.add_argument("--out", type=Path, required=True, help="new directory")
     args = parser.parse_args()
     with ZipFile(args.main_zip) as archive:
         sfl = select(archive, MAIN_MEMBER)
     args.out.mkdir(parents=True)
-    (args.out / f"AH067_V02G{am.MAIN_REV}.SFL").write_bytes(build_main(am.build(sfl)))
+    (args.out / f"AH067_V{af_version.variant('G')}.SFL").write_bytes(build_main(am.build(sfl)))
     tft = args.tft.read_bytes()
-    (args.out / (args.tft.stem + "G.bin")).write_bytes(build_tft(tft))
+    (args.out / f"TFT_AF_V{af_version.variant('G')}.bin").write_bytes(build_tft(tft))
     print(*sorted(p.name for p in args.out.iterdir()))
 
 
 def build_tft(tft):
     """tft: our TFT candidate (tools.tft_af_patch.build).  Returns the image with SP9TKN's two stubs chained in."""
-    b, _, b9, b10 = _vendor()
+    b, _, b9, b10, _ = _vendor()
     d = bytearray(tft)
     b.TFT_STUB, b9.STUB, b9.STATE = TFT_GAIN_STUB, TFT_NUMBER_STUB, TFT_NUMBER_STATE
 
