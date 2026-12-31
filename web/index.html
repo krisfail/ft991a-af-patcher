@@ -1,9 +1,14 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FT-991A ファームウェアパッチャー</title>
+<title>FT-991A firmware patcher</title>
+<script>
+  // ?lang= wins over the browser language. The modules read <html lang> (lang.js); this also runs from file:.
+  document.documentElement.lang = /^ja/i.test(new URLSearchParams(location.search).get("lang") || navigator.language) ? "ja" : "en";
+  if (document.documentElement.lang === "ja") document.title = "FT-991A ファームウェアパッチャー";
+</script>
 <style>
   body { font: 15px/1.7 system-ui, "Noto Sans JP", sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
   h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ccc; }
@@ -12,19 +17,21 @@
   .card { border: 1px solid #ccc; border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; }
   .warn { background: #fff4e5; border: 1px solid #f0b060; padding: .6rem 1rem; border-radius: 6px; }
   .error { color: #b00020; } .ok { color: #0a6b2d; } code { word-break: break-all; font-size: .85em; }
-  #unsupported { display: none; }
+  #unsupported { display: none; } #lang { float: right; font: inherit; }
+  :root[lang=en] [lang=ja]:not(option), :root[lang=ja] [lang=en]:not(option) { display: none; }
 </style>
 </head>
 <body>
-<h1>FT-991A ファームウェアパッチャー</h1>
-<p>お手元の純正ファームウェアにパッチを適用し，そのまま無線機へ書き込みます．ファイルはブラウザの中だけで処理され，送信されません．</p>
-<p id="unsupported" class="warn">このブラウザは Web Serial に対応していません．パッチの適用はできますが，書き込みには Chrome または Edge（デスクトップ版）が必要です．</p>
+<select id="lang" aria-label="Language / 言語"><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select>
+<h1><span lang="en">FT-991A firmware patcher</span><span lang="ja">FT-991A ファームウェアパッチャー</span></h1>
+<p><span lang="en">Patches your copy of the official firmware and writes it to the radio. Files are processed only in your browser and are never uploaded.</span><span lang="ja">お手元の純正ファームウェアにパッチを適用し，そのまま無線機へ書き込みます．ファイルはブラウザの中だけで処理され，送信されません．</span></p>
+<p id="unsupported" class="warn"><span lang="en">This browser does not support Web Serial. You can apply the patches, but writing requires a desktop version of Chrome or Edge.</span><span lang="ja">このブラウザは Web Serial に対応していません．パッチの適用はできますが，書き込みには Chrome または Edge（デスクトップ版）が必要です．</span></p>
 
-<p id="needs-http" class="warn" style="display:none">このページはファイルとして直接開かれているため動作しません．リポジトリのルートで <code>python -m http.server</code> を実行し，<code>http://localhost:8000/web/</code> を開いてください．</p>
+<p id="needs-http" class="warn" style="display:none"><span lang="en">This page does not work when opened directly as a file. Run <code>python -m http.server</code> in the repository root and open <code>http://localhost:8000/web/</code>.</span><span lang="ja">このページはファイルとして直接開かれているため動作しません．リポジトリのルートで <code>python -m http.server</code> を実行し，<code>http://localhost:8000/web/</code> を開いてください．</span></p>
 <script>if (location.protocol === "file:") document.getElementById("needs-http").style.display = "block";</script>
 
-<h2>1. 純正ファイルの選択</h2>
-<p>次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．必要なものだけでも構いません．</p>
+<h2><span lang="en">1. Select the official files</span><span lang="ja">1. 純正ファイルの選択</span></h2>
+<p><span lang="en">Select these three ZIP files (or the files inside them) together. You can also select only the ones you need.</span><span lang="ja">次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．必要なものだけでも構いません．</span></p>
 <ul>
   <li>FT-991A_MAIN_V0207.zip</li>
   <li>FT-991A_FW-DSP_V0112.zip</li>
@@ -33,19 +40,20 @@
 <input id="files" type="file" multiple accept=".zip,.sfl,.dat,.bin">
 <ul id="found"></ul>
 
-<h2>2. パッチの選択</h2>
+<h2><span lang="en">2. Choose the patches</span><span lang="ja">2. パッチの選択</span></h2>
 <fieldset>
-  <legend>標準のパッチ（AF-FFT，ウォーターフォール，マルチメーターなど）は常に適用します</legend>
-  <label><input id="dnr" type="checkbox"> DNR の係数を変更する（DSP）</label>
-  <label><input id="rfgain" type="checkbox"> RF スコープのゲインを追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</label>
+  <legend><span lang="en">The standard patches (AF-FFT, waterfall, multi-meter and others) are always applied</span><span lang="ja">標準のパッチ（AF-FFT，ウォーターフォール，マルチメーターなど）は常に適用します</span></legend>
+  <label><input id="dnr" type="checkbox"> <span lang="en">Change the DNR coefficients (DSP)</span><span lang="ja">DNR の係数を変更する（DSP）</span></label>
+  <label><input id="rfgain" type="checkbox"> <span lang="en">Add the RF scope gain (MAIN and TFT; by SP9TKN, GPL-3.0)</span><span lang="ja">RF スコープのゲインを追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</span></label>
 </fieldset>
-<button id="build" disabled>パッチを適用</button>
+<button id="build" disabled><span lang="en">Apply patches</span><span lang="ja">パッチを適用</span></button>
 <div id="built"></div>
 
-<h2>3. 無線機への書き込み</h2>
+<h2><span lang="en">3. Write to the radio</span><span lang="ja">3. 無線機への書き込み</span></h2>
 <div class="warn">
-  書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルを確認し，書き込み中は絶対に抜かないでください．
-  書き込みは自己責任で行ってください．
+  <span lang="en">If writing fails, the radio may no longer start. Check the power supply and the USB cable, and never disconnect them while writing.
+  You write to the radio at your own risk.</span><span lang="ja">書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルを確認し，書き込み中は絶対に抜かないでください．
+  書き込みは自己責任で行ってください．</span>
 </div>
 <div id="flash"></div>
 <script type="module" src="app.js"></script>

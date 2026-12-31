@@ -1,6 +1,8 @@
 // Applies the recipes in ../recipes to the user's own official files, entirely in the browser (no upload).
 // Same rules as apply_patch.py: the input is checked by size and SHA-256, the output by SHA-256.
 
+import { tr } from "./lang.js";
+
 export async function sha256Hex(bytes) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -11,10 +13,10 @@ export async function unzipEntry(zip, name) {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
   let end = zip.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error("ZIP ファイルではありません");
+  if (end < 0) throw new Error(tr("Not a ZIP file", "ZIP ファイルではありません"));
   let pos = view.getUint32(end + 16, true);
   for (let n = view.getUint16(end + 10, true); n > 0; n--) {
-    if (view.getUint32(pos, true) !== 0x02014b50) throw new Error("ZIP のディレクトリが壊れています");
+    if (view.getUint32(pos, true) !== 0x02014b50) throw new Error(tr("The ZIP directory is damaged", "ZIP のディレクトリが壊れています"));
     const method = view.getUint16(pos + 10, true);
     const size = view.getUint32(pos + 20, true);
     const nameLength = view.getUint16(pos + 28, true);
@@ -26,13 +28,13 @@ export async function unzipEntry(zip, name) {
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       const data = zip.subarray(start, start + size);
       if (method === 0) return data.slice();
-      if (method !== 8) throw new Error(`未対応の ZIP の圧縮方式です（${method}）`);
+      if (method !== 8) throw new Error(tr(`Unsupported ZIP compression method (${method})`, `未対応の ZIP の圧縮方式です（${method}）`));
       const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
       return new Uint8Array(await new Response(stream).arrayBuffer());
     }
     pos += 46 + nameLength + extra + comment;
   }
-  throw new Error(`ZIP に ${name} がありません`);
+  throw new Error(tr(`${name} is not in the ZIP file`, `ZIP に ${name} がありません`));
 }
 
 export async function loadInput(bytes, member) {
@@ -41,13 +43,13 @@ export async function loadInput(bytes, member) {
 }
 
 export async function applyRecipe(stock, recipe) {
-  if (recipe.version !== 1) throw new Error("未対応のレシピの版です");
+  if (recipe.version !== 1) throw new Error(tr("Unsupported recipe version", "未対応のレシピの版です"));
   if (stock.length !== recipe.input_size || (await sha256Hex(stock)) !== recipe.input_sha256)
-    throw new Error("純正ファイルではありません（大きさまたは SHA-256 が一致しません）");
+    throw new Error(tr("Not the official file (size or SHA-256 does not match)", "純正ファイルではありません（大きさまたは SHA-256 が一致しません）"));
   const parts = [];
   let pos = 0;
   for (const hunk of recipe.hunks) {
-    if (hunk.at < pos) throw new Error("レシピのハンクが重なっています");
+    if (hunk.at < pos) throw new Error(tr("Recipe hunks overlap", "レシピのハンクが重なっています"));
     parts.push(stock.subarray(pos, hunk.at), Uint8Array.from(atob(hunk.insert), (c) => c.charCodeAt(0)));
     pos = hunk.at + hunk.delete;
   }
@@ -55,7 +57,7 @@ export async function applyRecipe(stock, recipe) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
-  if ((await sha256Hex(out)) !== recipe.output_sha256) throw new Error("出力の SHA-256 が一致しません");
+  if ((await sha256Hex(out)) !== recipe.output_sha256) throw new Error(tr("Output SHA-256 does not match", "出力の SHA-256 が一致しません"));
   return out;
 }
 

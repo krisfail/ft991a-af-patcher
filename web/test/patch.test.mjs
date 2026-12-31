@@ -20,7 +20,7 @@ for (const name of ["main", "main-rfgain", "tft", "tft-rfgain", "dsp", "dsp-dnr"
 
 test("wrong input is rejected", async () => {
   const recipe = JSON.parse(readFileSync(new URL("dsp.json", recipes), "utf8"));
-  await assert.rejects(applyRecipe(new Uint8Array(10), recipe), /純正/);
+  await assert.rejects(applyRecipe(new Uint8Array(10), recipe), /official/);
 });
 
 test("recipe names", () => {

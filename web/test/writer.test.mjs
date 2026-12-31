@@ -14,5 +14,5 @@ test("frame codecs", () => {
 });
 
 test("MAIN rejects a corrupted SFL", () => {
-  assert.throws(() => parseMainSfl(new Uint8Array(100)), /MAIN の SFL/);
+  assert.throws(() => parseMainSfl(new Uint8Array(100)), /Invalid MAIN SFL/);
 });

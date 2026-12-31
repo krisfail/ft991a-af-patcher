@@ -1,39 +1,39 @@
-# 技術資料
+# Technical notes
 
-## レシピ
+## Recipes
 
-`recipes/*.json` は，純正ファイルに対する差分です．
+`recipes/*.json` hold the differences from the official files.
 
-| フィールド | 内容 |
+| Field | Contents |
 |---|---|
-| `version` | 形式の版（1） |
-| `member` | 入力の ZIP 内のファイル名 |
-| `input_size`，`input_sha256` | 入力する純正ファイルの大きさと SHA-256 |
-| `hunks` | `at`（位置），`delete`（削除する長さ），`insert`（挿入するバイト列，Base64）の並び |
-| `output_name`，`output_sha256` | 出力のファイル名と SHA-256 |
+| `version` | Format version (1) |
+| `member` | File name inside the input ZIP |
+| `input_size`, `input_sha256` | Size and SHA-256 of the official input file |
+| `hunks` | List of `at` (position), `delete` (length to delete) and `insert` (bytes to insert, Base64) |
+| `output_name`, `output_sha256` | Name and SHA-256 of the output file |
 
-`apply_patch.py` は，入力の大きさと SHA-256 を照合してからハンクを順に適用し，出力の SHA-256 も照合します．どちらかが一致しなければ，ファイルを書かずに止まります．
+`apply_patch.py` checks the size and SHA-256 of the input, applies the hunks in order and then checks the SHA-256 of the output. If either check fails, it stops without writing any files.
 
-挿入バイトは，このプロジェクトと SP9TKN が書いたコードと，変更した数語です．純正のバイトは含みません（ゼロで埋めた空き領域を除く）．
+The inserted bytes are code written by this project and by SP9TKN, plus a few changed words. They contain no official firmware bytes, apart from zero-filled unused space.
 
-## 入力の検出
+## Input detection
 
-対話式メニューは，同じフォルダの `.zip`，`.SFL`，`.bin`，`.dat` を調べ，入力の大きさと SHA-256 が純正ファイルと一致するものを 1〜3 に割り当てます．
+The text menu looks at the `.zip`, `.SFL`, `.bin` and `.dat` files in the current folder and assigns those whose size and SHA-256 match the official files to entries 1 to 3.
 
-## Web 版の書き込み
+## Writing from the browser
 
-`web/writer.js` は MAIN，DSP，TFT の更新手順を Web Serial で行います．通信設定とフレーム形式は，純正のアップデータ（YFSW024.exe，FW-DSP.exe，TFW.exe）の静的解析に基づきます．
+`web/writer.js` performs the MAIN, DSP and TFT update procedures over Web Serial. The serial settings and frame formats are based on static analysis of Yaesu's updaters (YFSW024.exe, FW-DSP.exe and TFW.exe).
 
-| 項目 | 通信設定 |
+| Item | Serial settings |
 |---|---|
-| TFT | 115200 bps，8N2，DTR/RTS なし |
-| MAIN | 9600，4800，2400 bps で応答を確認し，38400 bps（8N1，DTR/RTS 有効）に切り替え |
-| DSP | 38400 bps，8N2，DTR/RTS 有効 |
+| TFT | 115200 bps, 8N2, DTR/RTS not used |
+| MAIN | Probes at 9600, 4800 and 2400 bps, then switches to 38400 bps (8N1, DTR/RTS asserted) |
+| DSP | 38400 bps, 8N2, DTR/RTS asserted |
 
-DSP は書き込み完了を通知しないため，Web 版は完了を確認できません．書き込み後は無線機の表示で確認してください．
+The DSP does not report when writing has finished, so the browser version cannot confirm completion. Check the radio's display after writing.
 
-検証は次のとおりです．
+The following has been verified:
 
-- パッチの適用結果が，6 本のレシピの出力 SHA-256 と一致することを確認しています．
-- Chrome から実機の MAIN，DSP，TFT に書き込み，書き込んだファームウェアが動作することを確認しています．
-- 3 つの手順が送信するバイト列は，解析結果に基づく模擬の無線機との通信で確認しています．純正のアップデータとの比較はしていません．
+- The patched files match the output SHA-256 of all six recipes.
+- MAIN, DSP and TFT were written to a radio from Chrome, and the written firmware works.
+- The bytes sent by the three procedures were checked against a simulated radio based on the analysis. They have not been compared with Yaesu's updaters.

@@ -1,25 +1,25 @@
-# 機能
+# Features
 
-パッチは，常に適用する標準のパッチと，指定したときだけ適用するオプションに分かれます．オプションは `apply_patch.py` の引数（対話式メニューでは番号）で選びます．
+The standard patches are always applied. Options are applied only when selected, either with an `apply_patch.py` argument or with a number in the text menu.
 
-## 標準のパッチ
+## Standard patches
 
-- **AF-FFT**．受信音声の 96 ビンのスペクトラムを，スコープ枠に表示します．送信時も表示します．
-- **ウォーターフォール**．AF-FFT の上または下に置けます．MENU の `AF WF` で OFF → BTM → TOP と切り替えます．
-- **AF-FFT のゲイン**．MENU の `AF GAIN` の `-`・`+` で 3 dB ずつ，−21〜+21 dB の範囲で変えます．電源投入時は 0 dB です．
-- **マルチメーター**．PO・ALC・CMP・SWR・ID・VD・TMP を 2 列で表示します．TMP は温度センサーの読み取り値を 16 進数 2 桁で表示します（0 のときは `--`）．実際の温度との対応は確認していません．
-- **表示の切り替え**．スコープ枠をタップすると，AF-FFT，マルチメーター，純正の RF スコープの順に切り替わります．
-- **オーバーレイ**．フィルター帯域，CONTOUR，NOTCH，APF，DNR の状態を AF-FFT に重ねます．
+- **AF-FFT**. Shows a 96-bin spectrum of the received audio in the scope frame. It is also shown while transmitting.
+- **Waterfall**. Can be placed below or above the AF-FFT. `AF WF` in the MENU switches OFF → BTM → TOP.
+- **AF-FFT gain**. `-` and `+` next to `AF GAIN` in the MENU change the gain in 3 dB steps from −21 to +21 dB. It is 0 dB at power-on.
+- **Multi-meter**. Shows PO, ALC, CMP, SWR, ID, VD and TMP in two columns. TMP is the temperature sensor reading as two hexadecimal digits (`--` when it is 0). How it corresponds to the actual temperature has not been established.
+- **Display switching**. Tapping the scope frame switches between the AF-FFT, the multi-meter and the original RF scope, in that order.
+- **Overlays**. The filter passband and the state of CONTOUR, NOTCH, APF and DNR are drawn over the AF-FFT.
 
-## オプション
+## Options
 
-| 引数 | 内容 |
+| Argument | Description |
 |---|---|
-| `--dnr` | DNR の係数を変えた DSP を作ります．DNR のかかり方が概ね弱くなります．係数の出典は [README の謝辞](../README.md#謝辞) を参照してください． |
-| `--rf-gain` | 純正の RF スコープの感度を変えられるようにします．詳細は下記． |
+| `--dnr` | Builds a DSP file with different DNR coefficients. The effect of DNR becomes weaker in general. See [Credits in the README](../README.md#credits) for the source of the coefficients. |
+| `--rf-gain` | Makes the sensitivity of the original RF scope adjustable. See below. |
 
 ### `--rf-gain`
 
-MENU 154 `SCOPE SPECTRUM GAIN`（−20〜+20）を追加します．C.S を約 1 秒長押しして 2 回ビープが鳴った後は，MULTI でも変えられます．純正の RF スコープ（スペクトラム 2 種とウォーターフォール）の感度が変わり，操作中は値がスペクトラムの隅に表示されます．
+Adds MENU 154 `SCOPE SPECTRUM GAIN` (−20 to +20). You can also hold C.S for about one second until it beeps twice, then change the value with MULTI. This changes the sensitivity of the original RF scope (both spectrum views and the waterfall). The value is shown in the corner of the spectrum while you adjust it.
 
-SP9TKN の実装を，配置を変えて組み込んでいます（[THIRD_PARTY.md](../THIRD_PARTY.md)）．AF-FFT のゲイン（`AF GAIN`）とは別の設定です．
+This is SP9TKN's implementation, built in at different addresses ([THIRD_PARTY.md](../THIRD_PARTY.md)). It is separate from the AF-FFT gain (`AF GAIN`).

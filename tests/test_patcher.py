@@ -16,6 +16,7 @@ sys.path.insert(0, str(PATCHER))
 spec = importlib.util.spec_from_file_location("apply_patch", PATCHER / "apply_patch.py")
 apply_patch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apply_patch)
+import lang  # noqa: E402
 import tui  # noqa: E402
 
 NEEDED = ("FT-991A_MAIN_V0207.zip", "TFW_V0200.zip", "FT-991A_FW-DSP_V0112.zip")
@@ -108,6 +109,16 @@ class SyntheticTests(unittest.TestCase):
             bad.write_bytes(b"not firmware")
             self.assertIsNotNone(tui.check(bad, "TFT"))
             self.assertEqual({n: p for n, p in tui.scan(tmp).items() if p}, {})
+
+    def test_menu_switches_between_english_and_japanese(self):
+        before = lang.current
+        self.addCleanup(lang.set, before)
+        lang.set("en")
+        with tempfile.TemporaryDirectory() as tmp:
+            for keys, expected in ((["q"], "Scan folder again"), (["8", "q"], "フォルダを再検索"), (["8", "q"], "Scan folder again")):
+                answers, lines = iter(keys), []
+                tui.run(tmp, ask=lambda _prompt: next(answers), say=lines.append)
+                self.assertIn(expected, lines[-1])
 
     def test_recipes_are_consistent(self):
         for recipe in recipes():
