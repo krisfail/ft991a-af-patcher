@@ -43,7 +43,7 @@ export async function loadInput(bytes, member) {
 }
 
 export async function applyRecipe(stock, recipe) {
-  if (recipe.version !== 1) throw new Error(tr("Unsupported recipe version", "未対応のレシピの版です"));
+  if (recipe.version !== 1) throw new Error(tr("Unsupported recipe version", "未対応のレシピのバージョンです"));
   if (stock.length !== recipe.input_size || (await sha256Hex(stock)) !== recipe.input_sha256)
     throw new Error(tr("Not the official file (size or SHA-256 does not match)", "純正ファイルではありません（大きさまたは SHA-256 が一致しません）"));
   const parts = [];

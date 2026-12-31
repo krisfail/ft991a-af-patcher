@@ -418,7 +418,7 @@ export async function flashMain(transport, image, { log = () => {}, signal } = {
     }
     if (synchronized) break;
   }
-  if (!synchronized) throw new ProtocolError(tr("The MAIN bootloader does not respond to the baud rate probe", "MAIN のブートローダがレート確認に応答しません"));
+  if (!synchronized) throw new ProtocolError(tr("The MAIN bootloader does not respond to the baud rate probe", "MAIN のブートローダが通信速度の確認に応答しません"));
 
   await send([0x55], "sync");
   if ((await read(1, "sync"))[0] !== 0xe6) throw new ProtocolError(tr("The MAIN synchronization response is not E6", "MAIN の同期応答が E6 ではありません"));

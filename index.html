@@ -31,7 +31,7 @@
 <script>if (location.protocol === "file:") document.getElementById("needs-http").style.display = "block";</script>
 
 <h2><span lang="en">1. Select the official files</span><span lang="ja">1. 純正ファイルの選択</span></h2>
-<p><span lang="en">Select these three ZIP files (or the files inside them) together. You can also select only the ones you need.</span><span lang="ja">次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．必要なものだけでも構いません．</span></p>
+<p><span lang="en">Select these three ZIP files (or the files inside them) together. All three must be written to the radio as a set. To rewrite only part of a version that is already in the radio, you can select just the files you need.</span><span lang="ja">次の 3 つの ZIP（またはその中のファイル）をまとめて選択してください．無線機には 3 本をセットで書き込む必要があります．同じバージョンを書き込み済みの無線機で一部だけを書き直すときは，必要なファイルだけでも構いません．</span></p>
 <ul>
   <li>FT-991A_MAIN_V0207.zip</li>
   <li>FT-991A_FW-DSP_V0112.zip</li>
@@ -43,7 +43,7 @@
 <h2><span lang="en">2. Choose the patches</span><span lang="ja">2. パッチの選択</span></h2>
 <fieldset>
   <legend><span lang="en">The standard patches (AF-FFT, waterfall, multi-meter and others) are always applied</span><span lang="ja">標準のパッチ（AF-FFT，ウォーターフォール，マルチメーターなど）は常に適用します</span></legend>
-  <label><input id="dnr" type="checkbox"> <span lang="en">Change the DNR coefficients (DSP)</span><span lang="ja">DNR の係数を変更する（DSP）</span></label>
+  <label><input id="dnr" type="checkbox"> <span lang="en">Use DNR coefficients that make DNR weaker in general (DSP)</span><span lang="ja">DNR の効きを全般に弱める係数に変更する（DSP）</span></label>
   <label><input id="rfgain" type="checkbox"> <span lang="en">Add the RF scope gain and main dial acceleration (MAIN and TFT; by SP9TKN, GPL-3.0)</span><span lang="ja">RF スコープのゲインとメインダイヤルの加速を追加する（MAIN，TFT．SP9TKN 作，GPL-3.0）</span></label>
 </fieldset>
 <button id="build" disabled><span lang="en">Apply patches</span><span lang="ja">パッチを適用</span></button>
@@ -52,7 +52,9 @@
 <h2><span lang="en">3. Write to the radio</span><span lang="ja">3. 無線機への書き込み</span></h2>
 <div class="warn">
   <span lang="en">If writing fails, the radio may no longer start. Check the power supply and the USB cable, and never disconnect them while writing.
+  The reset after writing returns all memories and settings of the radio to the factory defaults, so note down what you need first.
   You write to the radio at your own risk.</span><span lang="ja">書き込みに失敗すると無線機が起動しなくなるおそれがあります．電源と USB ケーブルを確認し，書き込み中は絶対に抜かないでください．
+  書き込み後のリセット操作で，無線機のメモリーと設定はすべて工場出荷時に戻ります．必要な内容は先に控えてください．
   書き込みは自己責任で行ってください．</span>
 </div>
 <div id="flash"></div>
