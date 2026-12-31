@@ -19,7 +19,9 @@ The standard patches are always applied. Options are applied only when selected,
 
 ### SWR plot
 
-Tap the scope frame until the SWR plot appears. The buttons on the right appear only when `TX TUNE` is ON; see the next section. To add points yourself:
+Tap the scope frame until the SWR plot appears. The buttons on the right appear only when `TX TUNE` is ON; see the next section.
+
+Adding points transmits. Transmit only where you are permitted to, and check that the frequency is clear. For the first test, use a dummy load. To add points yourself:
 
 1. Choose a frequency.
 2. Transmit a steady carrier (CW, FM or AM) at low power, for about one second. A point is added at that frequency.
@@ -30,7 +32,6 @@ Tap the scope frame until the SWR plot appears. The buttons on the right appear 
 - The plot is cleared when you leave the screen, or transmit more than 1.7 MHz away from the existing points.
 - The values are not calibrated.
 - When the internal antenna tuner is on, the plot shows the SWR after the tuner. Turn it off to measure the antenna itself.
-- Transmit only where you are permitted to, and check that the frequency is clear. For the first test, use a dummy load.
 
 ### TUNE and SWEEP
 

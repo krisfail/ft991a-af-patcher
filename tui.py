@@ -39,7 +39,7 @@ def free_dir(folder):
         candidate = Path(folder) / ("out" if i == 1 else f"out{i}")
         if not candidate.exists() or not any(candidate.iterdir()):
             return candidate
-    raise ValueError(tr("No free output folder name", "空いている出力先がありません"))
+    raise ValueError(tr("No free output folder name", "出力先に使えるフォルダ名が残っていません"))
 
 
 def clean(text):
@@ -75,7 +75,7 @@ def run(folder, ask=input, say=print):
             else:
                 reason = check(Path(text), name)
                 if reason:
-                    say(tr(f"  Cannot use this file: {reason}", f"  選べません: {reason}"))
+                    say(tr(f"  Cannot use this file: {reason}", f"  このファイルは使えません: {reason}"))
                 else:
                     inputs[name] = Path(text)
         elif choice == "4":
@@ -93,15 +93,15 @@ def run(folder, ask=input, say=print):
         elif choice == "r":
             missing = [LABELS[name] for name in keys.values() if inputs[name] is None]
             if missing:
-                say(tr("  Missing input files: ", "  入力が足りません: ") + ", ".join(missing))
+                say(tr("  Missing input files: ", "  入力ファイルが足りません: ") + ", ".join(missing))
                 continue
             try:
                 ap.build(inputs, options["out"], options["dnr"], say=say, rf_gain=options["rf"])
             except ValueError as error:
                 say(tr(f"  Failed: {error}", f"  失敗しました: {error}"))
                 continue
-            say(tr("Done. Write the three output files as a set with Yaesu's updaters (this tool does not write to the radio).",
-                   "完了しました．出力した 3 本を，純正のアップデータでセットで書き込んでください（このツールは無線機に書き込みません）．"))
+            say(tr("Done. Write the three output files as a set with Yaesu's updaters (this tool does not write to the radio). The reset after writing returns all memories and settings to the factory defaults.",
+                   "完了しました．出力した 3 本を，純正のアップデータでセットで書き込んでください（このツールは無線機に書き込みません）．書き込み後のリセット操作で，無線機のメモリーと設定はすべて工場出荷時に戻ります．"))
             return 0
 
 

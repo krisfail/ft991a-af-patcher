@@ -39,7 +39,7 @@ def load_input(path, member):
 
 def apply(stock, recipe):
     if recipe["version"] != 1:
-        raise ValueError(tr("Unsupported recipe version", "未対応のレシピの版です"))
+        raise ValueError(tr("Unsupported recipe version", "未対応のレシピのバージョンです"))
     if len(stock) != recipe["input_size"] or sha256(stock) != recipe["input_sha256"]:
         raise ValueError(tr("Not the official file (size or SHA-256 does not match)", "純正ファイルではありません（大きさまたは SHA-256 が一致しません）"))
     out, pos = bytearray(), 0

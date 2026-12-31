@@ -35,7 +35,7 @@ python apply_patch.py ... --dnr --out out2     # DSP with the DNR coefficients
 python apply_patch.py ... --rf-gain --out out3   # RF scope gain and dial acceleration (changes the MAIN and TFT file names)
 ```
 
-The output files are accepted by Yaesu's updaters. Write all three as a set with these updaters:
+The output files are accepted by Yaesu's updaters. Write all three as a set with the updaters below. The reset required after writing returns all memories and settings of the radio to the factory defaults, so note down what you need before you start.
 
 | File | Updater |
 |---|---|
@@ -49,6 +49,8 @@ To check what is in the radio, hold [A=B] and [A/B] together and press and hold 
 
 The browser version applies the patches and writes them to the radio. Open https://ghp.jl1lye.com/. To run it locally, run `python -m http.server` in this folder and open `http://localhost:8000/web/`. Opening the HTML file directly does not work. The official files are never sent outside the browser. Writing requires a desktop version of Chrome or Edge, which support Web Serial. The page is in English or Japanese, following the browser language; the menu at the top right switches it.
 
+The reset after writing returns all memories and settings to the factory defaults, so note down what you need first.
+
 1. Select the official ZIP files.
 2. Choose the options and press **Apply patches**.
 3. For each item you want to write, put the radio in update mode as shown on the page, type `FT-991A` and press **Connect and write**.
@@ -60,9 +62,13 @@ See [docs/technical.md](docs/technical.md) for the protocol and what has been ve
 The standard patches are always applied. Options are applied only when selected. See [docs/features.md](docs/features.md) for details.
 
 - Standard: AF-FFT, waterfall, AF-FFT gain, multi-meter, PO/SWR dual meter, SWR plot with automatic sweep, tune carrier (both off until `TX TUNE` is turned ON in the MENU), CW decoder, 5/10/20 kHz RF scope spans, smoother RF waterfall colors and overlays.
-- Options: DNR coefficients (`--dnr`), and RF scope gain with main dial acceleration (`--rf-gain`).
+- Options: DNR coefficients that make DNR weaker in general (`--dnr`), and RF scope gain with main dial acceleration (`--rf-gain`).
 
-Test builds of this release were tried on a radio. The problems found there (the sweep ran past the band edge, and its power meter dropped to zero at times) have been corrected, and the meter correction was confirmed on the radio. The CW decoder has not been judged on a radio, because there was no signal to decode. It has only been checked on a PC with simulated data. Try the tune carrier and the sweep first with a dummy load. The multi-meter power, SWR and current values are converted from the radio's own meter readings and have not been calibrated against instruments. The TMP value on the multi-meter is not converted to a temperature.
+The tune carrier (`TUNE`) and the automatic sweep (`SWEEP`) transmit. `SWEEP` transmits across the whole band segment that contains the current frequency. Try both with a dummy load first.
+
+The multi-meter power, SWR and current values are converted from the radio's own meter readings and have not been calibrated against instruments. TMP is the temperature sensor reading in hexadecimal, not a temperature in degrees.
+
+This release was tested on a radio before publication, but the CW decoder could not be checked there because there was no signal to decode. It has only been checked on a PC with simulated data.
 
 Before going back to the official MAIN firmware, set the RF scope span to 50 kHz or wider, or reset the radio afterwards. The official firmware does not offer the 5, 10 and 20 kHz settings.
 
