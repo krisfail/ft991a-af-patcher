@@ -146,11 +146,25 @@ With all three official ZIP files in the repository root or its parent folder, t
 
 ## Credits
 
-The idea and implementation of `--rf-gain` come from [SP9TKN/ft991a-spectrum-gain](https://github.com/SP9TKN/ft991a-spectrum-gain) (GPL-3.0).
+Thank you to the radio amateurs who shared their code, measurements and firmware experiments.
 
-The DNR coefficients of `--dnr` are the values from the FT991A DSP V0112 DNR NEWGEN BACKPORT published by [WG5EEK](https://wg5eek.com/lab/).
+### Code and patches we incorporated
 
-The 5/10/20 kHz span change is based on [fregster/FT991-A](https://github.com/fregster/FT991-A) (MIT).
+- **RF scope gain and main dial acceleration.** We bundled [SP9TKN’s build scripts](source/third_party/sp9tkn-spectrum-gain/SOURCE.md) from [ft991a-spectrum-gain](https://github.com/SP9TKN/ft991a-spectrum-gain) (GPL-3.0). The `--rf-gain` recipes include the MAIN and TFT code they generate, including the font for the gain readout. We relocated the code and connected it to our display routines.
+- **5, 10 and 20 kHz spans.** Both MAIN recipes use the two edits published by Paul Fryer (fregster) in [scope-spans](https://github.com/fregster/FT991-A/tree/42b8f340a6fe0757158de50cd244fcebd0cac240/patches/scope-spans) (MIT). We wrote the TFT label display separately.
+
+### Design and research we drew on
+
+- **SWR plot and automatic sweep.** We studied the on-radio SWR graph in [R3NB’s Black Cat](https://github.com/3x1le/Yaesu-FT991a-Black-Cat-custom-firmware), [SQ9PD’s work on other Yaesu radios](https://sq9pd.pl/) and the PC-controlled `ft991a cat swr-scan` in [Paul Fryer’s FT991-A](https://github.com/fregster/FT991-A). Paul’s notes on low forward power and retuning between transmissions helped us design the measurement sequence. In our implementation, [MAIN](source/tools/main_tune.asm) controls the 31-point sweep and [TFT](source/tools/tft_af_tx.s) draws the graph.
+- **PO/SWR dual meter.** [Pavel (CO7WT)](https://github.com/stdevPavelmc/FT-991A_co7wt_blend) showed how to display two readings by splitting the transmit meter bar. We implemented the display independently. Our upper bar shows SWR, or PO when the lower bar already shows SWR.
+- **AF-FFT gain.** SP9TKN’s RF spectrum gain control inspired the independently implemented [AF GAIN control](source/tools/tft_af_menu.s).
+
+### Coefficient data and development tools
+
+- We used Paul Fryer’s [SH-2A interpreter](https://github.com/fregster/FT991-A/blob/42b8f340a6fe0757158de50cd244fcebd0cac240/tests/sh2a_emu.py) to render the screenshots above. We tested the MAIN tuning and sweep routines in [Ghidra](https://github.com/NationalSecurityAgency/ghidra) with H8SX support from [Ghidra-Rare](https://github.com/aleph-void/Ghidra-Rare/releases/tag/v1.1.0).
+- [WG5EEK](https://wg5eek.com/lab/) distributed *FT991A DSP V0112 DNR NEWGEN BACKPORT*. The nine coefficient values used by `--dnr` come from that package.
+
+See [Third-party code and data](THIRD_PARTY.md) for the exact sources, modifications and license notices.
 
 ## License
 
