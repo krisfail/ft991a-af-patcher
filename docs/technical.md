@@ -38,6 +38,6 @@ For the DSP, the final log event records `state: "transfer_sent"` and `deviceCom
 ## Verification
 
 - **Output files.** All six patched images matched the SHA-256 values in their recipes.
-- **Radio tests.** Chrome was used to write MAIN, DSP and TFT for the previous release (r18 under the old numbering). The firmware worked on the radio. Release v1.0.0 was also written to a radio and tested before publication. No CW signal was available to test the decoder.
+- **Radio tests.** We installed and tested v1.0.0 on a radio. No CW signal was available to test the decoder. In a separate test of r18, we used Chrome to write MAIN, DSP and TFT and confirmed that the firmware ran on the radio.
 - **Emulation.** The display code ran in an SH-2A emulator and the MAIN code in an H8SX emulator, both with simulated data. Tests of the tuning carrier and sweep included the original transmit sequence. An instruction simulator exercised the DSP code.
 - **Serial transfers.** Tests checked the bytes sent for all three components against a simulated radio based on the updater analysis. The tests did not compare those transfers directly with output from Yaesu’s updaters.

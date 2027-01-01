@@ -104,14 +104,12 @@ DNR 係数を変更するには `--dnr`，RF スコープのゲイン調整と�
 - AF-FFT，AF-FFT のゲイン調整，ウォーターフォール，フィルターの通過帯域などの重ね合わせ表示
 - マルチメーター，PO と SWR の 2 段メーター
 - SWR グラフ，自動掃引（`SWEEP`），チューン用の連続送信（`TUNE`）
-- CW デコーダー
+- CW デコーダー（PC 上で合成信号を使って検証．実際の受信信号では未確認）
 - RF スコープの 5・10・20 kHz スパン，RF ウォーターフォールの色の補間
 
 **`TUNE` と `SWEEP` は実際に電波を送信します．最初はダミーロードで試してください．** `SWEEP` は現在の周波数を含む区間内の 31 点で送信します．使用前に[掃引区間と送信条件](docs/features.md#tune-and-sweep)（英語）を確認してください．電源を入れるたびに `TX TUNE` は OFF になります．MENU で ON にすると，SWR グラフに両方のボタンが表示されます．
 
 マルチメーターの電力，SWR，電流は無線機内部のメーター値から換算しており，測定器による校正はしていません．TMP は温度センサーの読み取り値を 16 進数で表示します（0 のときは `--`）．実際の温度（℃）との対応は分かっていません．
-
-v1.0.0 は公開前に実機で試験しました．試験時に CW 信号を受信できなかったため，CW デコーダーだけは PC 上で合成データを使って検証し，実機での動作は未確認です．
 
 ### オプション
 
@@ -149,18 +147,27 @@ FT-991A の解析結果やコード，ほかの無線機での実装例を公開
 
 ### 取り込んだコードと差分
 
-- **RF スコープのゲイン調整とメインダイヤルの加速**には，[SP9TKN の ft991a-spectrum-gain](https://github.com/SP9TKN/ft991a-spectrum-gain)（GPL-3.0）のコードを使用しています．[同梱したビルドスクリプト](source/third_party/sp9tkn-spectrum-gain/SOURCE.md)が生成する MAIN・TFT のコードとゲイン表示用のフォントを `--rf-gain` のレシピに取り込みました．本パッチに合わせて配置先を変え，描画処理を接続しています．
+- **RF スコープのゲイン調整とメインダイヤルの加速**には，[SP9TKN の ft991a-spectrum-gain](https://github.com/SP9TKN/ft991a-spectrum-gain)（GPL-3.0）を使いました．`--rf-gain` のレシピには，[同梱のビルドスクリプト](source/third_party/sp9tkn-spectrum-gain/SOURCE.md)が生成する MAIN・TFT のコードと，ゲインの数値を表示するフォントを取り込んでいます．コードの配置を変え，ゲイン表示を本パッチの描画処理に組み込みました．
 - **5・10・20 kHz スパン**には，Paul Fryer（fregster）の [scope-spans パッチ](https://github.com/fregster/FT991-A/tree/42b8f340a6fe0757158de50cd244fcebd0cac240/patches/scope-spans)（MIT）を使用しています．MAIN の 2 か所の変更を標準版と `--rf-gain` 版の両方に取り込み，TFT のラベル表示は独自に実装しました．
 
 ### 参考にした設計と解析
 
-- **SWR グラフと自動掃引**の設計では，[R3NB の Black Cat](https://github.com/3x1le/Yaesu-FT991a-Black-Cat-custom-firmware) の本体内蔵 SWR グラフ，[SQ9PD](https://sq9pd.pl/) による八重洲無線の他機種での実装例，[Paul Fryer（fregster）の FT991-A](https://github.com/fregster/FT991-A) で PC から掃引する `ft991a cat swr-scan` を参考にしました．特に，前方電力が小さいときの SWR の読み方と，送信を止めてから周波数を変える手順には，Paul さんの解析が役立ちました．掃引を制御する [MAIN のコード](source/tools/main_tune.asm)と，グラフを描く [TFT のコード](source/tools/tft_af_tx.s)は独自に実装しました．
-- **PO/SWR 2 段メーター**では，[Pavel（CO7WT）のファームウェア](https://github.com/stdevPavelmc/FT-991A_co7wt_blend) で送信時のバーを上下に分け，2 つの値を同時に表示する方法を参考にしました．本パッチでは表示処理を独自に実装し，上段には通常 SWR を，下段に SWR を選んだときは PO を表示します．
-- **AF-FFT のゲイン調整**は，SP9TKN の RF スコープのゲイン調整に着想を得て，[AF GAIN](source/tools/tft_af_menu.s) として独自に実装しました．
+**SWR グラフと自動掃引**の設計では，次の 3 つの実装を参考にしました．
+
+- [R3NB の Black Cat](https://github.com/3x1le/Yaesu-FT991a-Black-Cat-custom-firmware) で無線機本体に表示する SWR グラフ
+- [SQ9PD](https://sq9pd.pl/) による八重洲無線の他機種での実装例
+- [Paul Fryer（fregster）の FT991-A](https://github.com/fregster/FT991-A) に含まれる，PC から掃引するコマンド `ft991a cat swr-scan`
+
+前方電力が小さいときの SWR の読み方や，送信を止めてから周波数を変える手順を検討する際には，Paul Fryer の解析が役立ちました．掃引を制御する [MAIN のコード](source/tools/main_tune.asm)とグラフを描く [TFT のコード](source/tools/tft_af_tx.s)は，それぞれ独自に実装しました．
+
+**PO/SWR 2 段メーター**は，[Pavel（CO7WT）のファームウェア](https://github.com/stdevPavelmc/FT-991A_co7wt_blend) を参考に，送信時のバーを上下に分けて 2 つの値を同時に表示します．表示処理は独自に実装しました．上段には通常 SWR を表示し，下段に SWR を選ぶと上段が PO に切り替わります．
+
+**AF-FFT のゲイン調整**は，SP9TKN の RF スコープのゲイン調整に着想を得て，[AF GAIN](source/tools/tft_af_menu.s) として独自に実装しました．
 
 ### 利用した係数と検証ツール
 
-- 冒頭の画面例は，Paul Fryer の [SH-2A インタープリター](https://github.com/fregster/FT991-A/blob/42b8f340a6fe0757158de50cd244fcebd0cac240/tests/sh2a_emu.py)で描画しました．MAIN のチューンと掃引の検証には，[Ghidra](https://github.com/NationalSecurityAgency/ghidra) と [Ghidra-Rare](https://github.com/aleph-void/Ghidra-Rare/releases/tag/v1.1.0) の H8SX 拡張を使用しました．
+- 冒頭の画面例は，Paul Fryer の [SH-2A インタープリター](https://github.com/fregster/FT991-A/blob/42b8f340a6fe0757158de50cd244fcebd0cac240/tests/sh2a_emu.py)で描画しました．
+- MAIN のチューンと掃引の検証には，[Ghidra](https://github.com/NationalSecurityAgency/ghidra) と [Ghidra-Rare](https://github.com/aleph-void/Ghidra-Rare/releases/tag/v1.1.0) の H8SX 拡張を使用しました．
 - `--dnr` で変更する 9 個の係数は，[WG5EEK](https://wg5eek.com/lab/) が配布した *FT991A DSP V0112 DNR NEWGEN BACKPORT* の値です．
 
 出典と変更点，ライセンス表示は [THIRD_PARTY.md](THIRD_PARTY.md)（英語）にまとめています．
